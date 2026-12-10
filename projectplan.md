@@ -11,7 +11,8 @@
 - [x] v3: Blend-style compare link (?vs=), famous twin + room twin, 9:16 story card (1080x1920 export)
 - [x] v3: flyer redesign: real GitHub metadata (location/company/joined/followers), languages bar, AI core/outlier lines, gift from your twin, local-time coding rhythm; zodiac removed
 - [x] Supabase project "gittwin" (Seoul, ref rvcwyeoetzhrpwoqqzac): linked, schema pushed, analyze-github deployed, smoke-tested
-- [ ] User sets secrets GITHUB_TOKEN + OPENAI_API_KEY, then run seed
+- [x] Removed OpenAI: rules-based classifier + commit signal (core = most-committed repo incl. org repos, mirror filter, junk-outlier filter), tested on 12 real devs
+- [ ] User sets secret GITHUB_TOKEN, then run seed (paced 2.5s/profile for commit-search limit)
 - [ ] Vercel deploy with Supabase env vars
 - [ ] Submit live URL + repo to Builder Day Seoul (user does this manually)
 - [ ] Polish: "Seoul Room Leaderboard" (top languages / chronotypes in the room)

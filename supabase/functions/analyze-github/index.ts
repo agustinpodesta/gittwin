@@ -1,8 +1,8 @@
-// analyze-github: GitHub username -> AI-classified developer DNA -> pgvector twin + nemesis.
+// analyze-github: GitHub username -> developer DNA -> pgvector twin + nemesis.
 // Spotify's Audio Twin feels personal because it matches your top taste AND your outlier.
-// We do the same: core repo + outlier repo, 12 domain scores in pgvector, and a re-rank
-// that rewards a shared outlier (the rare overlap). AI is optional: if OPENAI_API_KEY is
-// missing or slow (>5s), a deterministic keyword classifier returns the exact same shape.
+// We do the same: core repo (where your commits go) + outlier repo (your odd side project),
+// 12 domain scores in pgvector, and a re-rank that rewards a shared outlier.
+// Rules-based on purpose: no AI keys, no rate limits, same answer every time during a live vote.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const CORS = {
@@ -11,7 +11,6 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const CACHE_MS = 6 * 60 * 60 * 1000;
-const AI_TIMEOUT_MS = 5000;
 const USERNAME_RE = /^[a-z0-9](?:[a-z0-9-]{0,38})$/;
 
 const db = createClient(
@@ -39,17 +38,17 @@ const TAXONOMY: { key: string; label: string; persona: string; subs: Sub[] }[] =
     { label: "LLM Wrappers", kw: ["gpt", "openai", "llm", "llms", "chatgpt", "claude", "anthropic", "gemini", "prompt", "prompts", "chatbot", "ai"] },
     { label: "RAG/pgvector", kw: ["rag", "embedding", "embeddings", "vector", "pgvector", "retrieval", "semantic"] },
     { label: "Autonomous Agents", kw: ["agent", "agents", "autonomous", "langchain", "langgraph", "mcp", "autogpt", "copilot"] },
-    { label: "Fine-Tuning/Eval", kw: ["fine-tuning", "finetune", "finetuning", "lora", "eval", "evals", "llama", "transformer", "transformers", "gpt-2", "nanogpt", "neural"] },
+    { label: "Fine-Tuning/Eval", kw: ["fine-tuning", "finetune", "finetuning", "lora", "eval", "evals", "llama", "transformer", "transformers", "gpt-2", "nanogpt", "neural", "autograd", "pytorch", "deep-learning", "machine-learning", "language model", "training", "inference"] },
   ] },
   { key: "devtools_cli", label: "Devtools & CLIs", persona: "Toolsmith", subs: [
     { label: "CLI Utilities", kw: ["cli", "command-line", "terminal", "tui", "shell", "dotfiles", "zsh", "bash"], langs: ["Shell"] },
     { label: "VS Code/IDE Plugins", kw: ["vscode", "vs code", "neovim", "nvim", "vim", "plugin", "extension", "emacs", "jetbrains", "editor"], langs: ["Vim Script", "Vim script", "Lua", "Emacs Lisp"] },
-    { label: "Build Tools", kw: ["bundler", "build", "webpack", "vite", "esbuild", "rollup", "monorepo", "turbo", "package manager"] },
+    { label: "Build Tools", kw: ["bundler", "build tool", "build system", "webpack", "vite", "esbuild", "rollup", "monorepo", "turbo", "package manager"] },
     { label: "Linters", kw: ["lint", "linter", "formatter", "prettier", "eslint", "ruff", "typecheck"] },
   ] },
   { key: "systems_infra", label: "Systems & Infra", persona: "Bare-Metal Monk", subs: [
     { label: "Docker/K8s", kw: ["docker", "kubernetes", "k8s", "helm", "terraform", "devops", "container", "containers", "cloud", "nix"] },
-    { label: "Compilers/OS", kw: ["compiler", "kernel", "os", "interpreter", "vm", "emulator", "parser", "runtime", "linux", "language"], langs: ["C", "C++", "Zig", "Assembly"] },
+    { label: "Compilers/OS", kw: ["compiler", "kernel", "os", "interpreter", "vm", "emulator", "parser", "runtime", "linux", "programming language"], langs: ["C", "C++", "Zig", "Assembly"] },
     { label: "Networking", kw: ["network", "networking", "http", "tcp", "proxy", "dns", "protocol", "websocket", "ssh", "vpn"] },
     { label: "Database Internals", kw: ["database", "db", "sql", "redis", "postgres", "sqlite", "kv", "key-value", "storage"] },
   ] },
@@ -88,19 +87,17 @@ const TAXONOMY: { key: string; label: string; persona: string; subs: Sub[] }[] =
   ] },
   { key: "hackathon_sprinter", label: "Hackathon Sprinter", persona: "Hackathon Sprinter", subs: [
     { label: "Weekend MVPs", kw: ["hackathon", "mvp", "weekend", "saas", "side-project", "indie"] },
-    { label: "Experimental Prototypes", kw: ["experiment", "experiments", "playground", "demo", "poc", "toy", "sandbox", "prototype", "test"] },
+    { label: "Experimental Prototypes", kw: ["experiment", "experiments", "playground", "demo", "poc", "toy", "sandbox", "prototype"] },
     { label: "Fork Tinkerer", kw: [] },
   ] },
 ];
 const KEYS = TAXONOMY.map((t) => t.key);
-const ALL_SUBS = TAXONOMY.flatMap((t) => t.subs.map((s) => s.label));
-const catOfSub = new Map(TAXONOMY.flatMap((t) => t.subs.map((s) => [s.label, t.key] as const)));
 const LABEL = Object.fromEntries(TAXONOMY.map((t) => [t.key, t.label]));
 const PERSONA = Object.fromEntries(TAXONOMY.map((t) => [t.key, t.persona]));
 
 // ---------- types ----------
 type LangPct = { lang: string; pct: number };
-type RepoPick = { name: string; reason: string; category: string };
+type RepoPick = { name: string; reason: string; category: string; blurb: string };
 type Classification = {
   primary_category: string; subcategories: string[]; core_repo: RepoPick; outlier_repo: RepoPick;
   domain_scores: number[]; vibe_persona: string; roast_line: string;
@@ -109,7 +106,7 @@ type Repo = {
   name: string; description: string | null; fork: boolean; language: string | null;
   stargazers_count: number; pushed_at: string | null; topics?: string[];
 };
-type CompactRepo = { name: string; description: string; language: string | null; topics: string[]; stars: number; fork: boolean; pushed_at: string };
+type CompactRepo = { name: string; description: string; language: string | null; topics: string[]; stars: number; fork: boolean; pushed_at: string; commits: number };
 // deno-lint-ignore no-explicit-any
 type Profile = any;
 
@@ -134,9 +131,11 @@ function fmtTime(hour: number, minute = 0) {
 const year = (iso: string) => new Date(iso).getUTCFullYear();
 const hourGap = (a: number, b: number) => Math.min(Math.abs(a - b), 24 - Math.abs(a - b));
 
-// ---------- coding rhythm ----------
-// Prefer real LOCAL hours from commit timezone offsets (search API keeps "+09:00");
-// fall back to repo pushed_at in UTC. Without this, a Seoul dev coding at 11 AM looks like a 2 AM owl.
+// ---------- coding rhythm + commit signal ----------
+// One commit search gives us two authentic signals:
+//  1. LOCAL coding hours (the search API keeps "+09:00" offsets), so a Seoul dev at 11 AM isn't a "2 AM owl"
+//  2. WHERE your commits actually go, org repos included (shadcn -> shadcn-ui/ui). Spotify's top song is
+//     your most-played track, so your core repo is your most-committed repo, not your most-starred one.
 type Sample = { hour: number; dow: number };
 const fmtHour = (h: number) => `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? "AM" : "PM"}`;
 
@@ -161,27 +160,33 @@ function rhythm(samples: Sample[], tz: "local" | "utc") {
   return { peak, window: `${fmtHour(start)} – ${fmtHour((start + 3) % 24)}`, chrono, adj, tz };
 }
 
-async function commitSamples(username: string, headers: Record<string, string>): Promise<Sample[] | null> {
+type CommitData = { samples: Sample[] | null; perRepo: Map<string, number>; total: number };
+async function commitData(username: string, headers: Record<string, string>): Promise<CommitData> {
+  const empty = { samples: null, perRepo: new Map<string, number>(), total: 0 };
   try {
     const res = await fetch(
       `https://api.github.com/search/commits?q=author:${username}&sort=author-date&order=desc&per_page=100`,
       { headers },
     );
-    if (!res.ok) return null;
+    if (!res.ok) return empty;
     const data = await res.json();
-    const out: Sample[] = [];
+    const samples: Sample[] = [];
+    const perRepo = new Map<string, number>();
     let explicit = 0;
     for (const it of data.items ?? []) {
+      const full = String(it.repository?.full_name ?? "");
+      if (full) perRepo.set(full, (perRepo.get(full) ?? 0) + 1);
       const d: string = it.commit?.author?.date ?? "";
       const m = d.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):\d{2}:\d{2}(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/);
       if (!m) continue;
       if (m[3] !== "Z" && m[3] !== "+00:00") explicit++;
-      out.push({ hour: Number(m[2]), dow: new Date(`${m[1]}T12:00:00Z`).getUTCDay() });
+      samples.push({ hour: Number(m[2]), dow: new Date(`${m[1]}T12:00:00Z`).getUTCDay() });
     }
-    // only trust it as "local" if offsets are really present (a UTC-only list tells us nothing new)
-    return out.length >= 5 && explicit / out.length >= 0.5 ? out : null;
+    const total = [...perRepo.values()].reduce((a, b) => a + b, 0);
+    // only call it "local" when real offsets are present
+    return { samples: samples.length >= 5 && explicit / samples.length >= 0.5 ? samples : null, perRepo, total };
   } catch {
-    return null;
+    return empty;
   }
 }
 
@@ -194,73 +199,107 @@ function compactRepos(repos: Repo[]): CompactRepo[] {
     if (chosen.length >= 25) break;
     if (!chosen.includes(r)) chosen.push(r);
   }
-  return chosen.map((r) => ({
-    name: r.name,
+  return chosen.map((r) => toCompact(r));
+}
+function toCompact(r: Repo & { full_name?: string }, displayName?: string): CompactRepo {
+  return {
+    name: displayName ?? r.name,
     description: (r.description ?? "").slice(0, 140),
     language: r.language,
-    topics: (r.topics ?? []).slice(0, 6),
-    stars: r.stargazers_count,
+    topics: (r.topics ?? []).slice(0, 8),
+    stars: r.stargazers_count ?? 0,
     fork: r.fork,
     pushed_at: (r.pushed_at ?? "").slice(0, 10),
-  }));
+    commits: 0,
+  };
 }
 
-// ---------- deterministic fallback classifier ----------
+// ---------- rules-based classifier (no AI keys, no rate limits) ----------
+// Evidence weights: GitHub topics are curated by the author (x2), description (x1), repo name tokens (x1),
+// primary language as a soft prior (+0.75).
+const tokenize = (s: string) =>
+  s.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9+#.]+/).filter(Boolean)
+    .flatMap((t) => (t.endsWith("s") && t.length > 3 ? [t, t.slice(0, -1)] : [t]));
+
 function classifyRepo(r: CompactRepo): { cat: string; sub: string; hits: number } {
-  const text = `${r.name} ${r.description} ${r.topics.join(" ")}`.toLowerCase().replace(/[_/]/g, " ");
-  const tokens = new Set(text.split(/[^a-z0-9+#.\-]+/).flatMap((t) => [t, t.replace(/s$/, "")]));
+  if (r.fork) return { cat: "hackathon_sprinter", sub: "Fork Tinkerer", hits: 1 };
+  const desc = r.description.toLowerCase();
+  const descTok = new Set(tokenize(r.description));
+  const nameTok = new Set(tokenize(r.name.split("/").pop()!.replace(/[-_.]/g, " ")));
+  const topics = r.topics.map((t) => t.toLowerCase());
+  const topicTok = new Set(topics.flatMap((t) => [t, ...tokenize(t.replace(/-/g, " "))]));
   let best = { cat: "", sub: "", hits: 0 };
   for (const t of TAXONOMY) for (const s of t.subs) {
     let hits = 0;
-    for (const kw of s.kw) if (kw.includes(" ") ? text.includes(kw) : tokens.has(kw)) hits++;
+    for (const kw of s.kw) {
+      const phrase = kw.includes(" ");
+      if (phrase ? topics.some((x) => x.replace(/-/g, " ") === kw) : topicTok.has(kw)) hits += 2;
+      if (phrase ? desc.includes(kw) : descTok.has(kw)) hits += 1;
+      if (!phrase && nameTok.has(kw)) hits += 1;
+    }
     if (r.language && s.langs?.includes(r.language)) hits += 0.75;
     if (hits > best.hits) best = { cat: t.key, sub: s.label, hits };
   }
-  if (r.fork) return { cat: "hackathon_sprinter", sub: "Fork Tinkerer", hits: 1 };
   if (!best.hits) return { cat: "hackathon_sprinter", sub: "Experimental Prototypes", hits: 0 };
   return best;
 }
 
-function fallbackClassify(repos: CompactRepo[], ctx: { username: string; adj: string; totalStars: number }): Classification {
+const snippet = (d: string, words = 9) => {
+  const clean = d.replace(/[:\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, "").replace(/\s+/g, " ").trim().replace(/\.$/, "");
+  const parts = clean.split(" ");
+  return parts.length <= words ? clean : parts.slice(0, words).join(" ") + "…";
+};
+const endDot = (d: string) => (d.endsWith("…") ? d : d + ".");
+const daysAgo = (iso: string) => (iso ? (Date.now() - new Date(iso).getTime()) / 864e5 : 9999);
+
+function classify(repos: CompactRepo[], ctx: { username: string; adj: string; totalStars: number; commitTotal: number }): Classification {
   const scores = new Array(12).fill(0);
   const subW = new Map<string, number>();
   const tagged = repos.map((r) => {
     const c = classifyRepo(r);
-    const w = (r.fork ? 0.3 : 1) * (1 + Math.log10(r.stars + 1));
-    scores[KEYS.indexOf(c.cat)] += w;
-    subW.set(c.sub, (subW.get(c.sub) ?? 0) + w);
+    const recency = daysAgo(r.pushed_at) < 365 ? 1.25 : daysAgo(r.pushed_at) > 3 * 365 ? 0.8 : 1;
+    const commitShare = ctx.commitTotal ? r.commits / ctx.commitTotal : 0;
+    const w = (r.fork ? 0.25 : 1) * (1 + Math.log10(r.stars + 1)) * recency + commitShare * 8;
+    const evidence = c.hits >= 1 ? 1 : 0.5; // weak guesses count half
+    scores[KEYS.indexOf(c.cat)] += w * evidence;
+    subW.set(c.sub, (subW.get(c.sub) ?? 0) + w * evidence);
     return { ...r, ...c, w };
   });
-  // behavioural signals
-  if (ctx.totalStars >= 1000) scores[10] += Math.max(...scores) * 0.6;
-  const lowStarShare = repos.filter((r) => !r.fork && r.stars < 5).length / (repos.length || 1);
-  if (repos.length >= 10 && lowStarShare > 0.6) scores[11] += Math.max(...scores) * 0.5;
+  // behaviour, not domain: these only ever add on top
+  const own = tagged.filter((r) => !r.fork);
+  const popular = own.filter((r) => r.stars >= 100).length;
+  if (ctx.totalStars >= 1000 || popular >= 3) scores[10] += Math.max(...scores) * 0.55;
+  const scrappy = own.filter((r) => r.stars < 5 && daysAgo(r.pushed_at) < 730).length;
+  if (own.length >= 10 && scrappy / own.length > 0.6) scores[11] += Math.max(...scores) * 0.5;
 
   const max = Math.max(...scores) || 1;
   const domain_scores = scores.map((s) => +(s / max).toFixed(3));
   const primary = KEYS[domain_scores.indexOf(1)] ?? "hackathon_sprinter";
-  const subcategories = [...subW.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([s]) => s);
+  const subcategories = [...subW.entries()].filter(([s]) => s !== "Fork Tinkerer").sort((a, b) => b[1] - a[1]).slice(0, 3).map(([s]) => s);
 
-  const own = tagged.filter((r) => !r.fork);
   const pool = own.length ? own : tagged;
-  // core = your "most-played track": the most-starred own repo
-  const core = [...pool].sort((a, b) => b.stars - a.stars)[0];
-  // outlier: a repo from the category you invest in LEAST (but do touch)
-  const others = pool.filter((r) => r.cat !== primary && r.cat !== core?.cat)
+  // CORE: where your commits go (most-played), else your most-starred repo
+  const core = [...pool].sort((a, b) =>
+    (b.commits * 3 + Math.log10(b.stars + 1)) - (a.commits * 3 + Math.log10(a.stars + 1)))[0];
+  // OUTLIER: a real project (described or starred) from the category you invest in least
+  const JUNK = /codesandbox|create-react-app|bootstrapped with|created with|boilerplate|template|sandbox|playground|dotfiles|github\.io|^test|test repo|hello.?world|my first|learning|tutorial|homework|course/i;
+  const realish = pool.filter((r) => r !== core && (r.description || r.stars >= 3) && !JUNK.test(`${r.name} ${r.description}`));
+  const others = realish.filter((r) => r.cat !== primary && r.cat !== core?.cat && r.hits >= 1)
     .sort((a, b) => domain_scores[KEYS.indexOf(a.cat)] - domain_scores[KEYS.indexOf(b.cat)] || b.stars - a.stars);
-  const outlier = others[0] ?? [...pool].sort((a, b) => a.pushed_at.localeCompare(b.pushed_at))[0] ?? core;
+  const outlier = others[0] ?? [...realish].sort((a, b) => a.pushed_at.localeCompare(b.pushed_at))[0] ?? core;
 
-  const describe = (r: typeof core) => {
-    if (!r?.description) return r?.language ? `An undocumented ${r.language} project` : "Undocumented, which is its own statement";
-    const d = r.description.replace(/\.$/, "");
-    return d.length <= 70 ? d : d.slice(0, 70).replace(/\s+\S*$/, "") + "…";
-  };
-  const end = (d: string) => (d.endsWith("…") ? d : d + ".");
+  const coreWhy = core && core.commits >= 5 && ctx.commitTotal
+    ? `${core.commits} of your last ${ctx.commitTotal} commits went here.`
+    : "The repo the rest of the profile orbits around.";
   const core_repo = core
-    ? { name: core.name, reason: `${end(describe(core))} The repo the rest of the profile orbits around.`, category: core.cat }
-    : { name: "(no public repos)", reason: "A blank canvas. Or a very private person.", category: primary };
-  const outlier_repo = outlier
-    ? { name: outlier.name, reason: outlier.cat !== primary ? `${end(describe(outlier))} Nothing else on the profile looks like it.` : `A relic from ${outlier.pushed_at.slice(0, 4)} that refuses to be archived.`, category: outlier.cat }
+    ? { name: core.name, blurb: snippet(core.description || ""), category: core.cat,
+      reason: `${core.description ? endDot(snippet(core.description)) + " " : ""}${coreWhy}` }
+    : { name: "(no public repos)", blurb: "", reason: "A blank canvas. Or a very private person.", category: primary };
+  const outlier_repo = outlier && outlier !== core
+    ? { name: outlier.name, blurb: snippet(outlier.description || ""), category: outlier.cat,
+      reason: outlier.cat !== primary
+        ? `${outlier.description ? endDot(snippet(outlier.description)) + " " : ""}Nothing else on the profile looks like it.`
+        : `A relic from ${outlier.pushed_at.slice(0, 4)} that refuses to be archived.` }
     : core_repo;
 
   return {
@@ -269,100 +308,10 @@ function fallbackClassify(repos: CompactRepo[], ctx: { username: string; adj: st
     core_repo, outlier_repo, domain_scores,
     vibe_persona: `${ctx.adj} ${PERSONA[primary]}`,
     roast_line: pick([
-      `Builds ${LABEL[primary]} by day and ${LABEL[outlier_repo.category]} by night, and calls that a focus.`,
+      `Builds ${LABEL[core_repo.category]} by day and ${LABEL[outlier_repo.category]} by night, and calls that a focus.`,
       `${repos.length} repos, one personality: ${core_repo.name}. Plus ${outlier_repo.name}, which we won't ask about.`,
       `Ships ${core_repo.name} like a professional, ships ${outlier_repo.name} like nobody's watching.`,
     ], ctx.username),
-  };
-}
-
-// ---------- AI classifier (OpenAI structured outputs) ----------
-const repoPickSchema = {
-  type: "object", additionalProperties: false, required: ["name", "reason", "category"],
-  properties: { name: { type: "string" }, reason: { type: "string" }, category: { type: "string", enum: KEYS } },
-};
-const SCHEMA = {
-  name: "dev_dna", strict: true,
-  schema: {
-    type: "object", additionalProperties: false,
-    required: ["primary_category", "subcategories", "core_repo", "outlier_repo", "domain_scores", "vibe_persona", "roast_line"],
-    properties: {
-      primary_category: { type: "string", enum: KEYS },
-      subcategories: { type: "array", items: { type: "string", enum: ALL_SUBS } },
-      core_repo: repoPickSchema,
-      outlier_repo: repoPickSchema,
-      domain_scores: { type: "array", items: { type: "number" } },
-      vibe_persona: { type: "string" },
-      roast_line: { type: "string" },
-    },
-  },
-};
-const SYSTEM = `You classify a GitHub developer like Spotify Wrapped classifies a listener: one core taste and one outlier.
-Taxonomy (domain_scores MUST have exactly 12 numbers 0.0-1.0 in this order):
-${TAXONOMY.map((t, i) => `${i + 1}. ${t.key}: ${t.subs.map((s) => s.label).join(", ")}`).join("\n")}
-Rules:
-- Score from evidence across ALL repos, weighting stars and recent pushes. primary_category = highest score.
-- subcategories: 2-3 labels from the taxonomy that best describe them.
-- core_repo: the repo that best represents their main work. name must be copied exactly from the input.
-- outlier_repo: the repo most UNLIKE the rest of their work (Spotify's "outlier song"), from a different category than primary_category whenever one exists. name copied exactly from the input. category = that repo's own category.
-- reason: max 14 words, specific to what the repo does, playful.
-- vibe_persona: 2-4 words, use the chronotype hint, e.g. "Midnight AI Tinkerer".
-- roast_line: one playful Wrapped-style sentence (max 20 words) about their repo habits only. Never about looks, identity, employer or personal life.`;
-
-async function aiClassify(username: string, bio: string | null, chrono: string, langs: LangPct[], repos: CompactRepo[]): Promise<Classification | null> {
-  const key = Deno.env.get("OPENAI_API_KEY");
-  if (!key || !repos.length) return null;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
-  try {
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      signal: ctrl.signal,
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: Deno.env.get("OPENAI_MODEL") ?? "gpt-4o-mini",
-        temperature: 0.2,
-        response_format: { type: "json_schema", json_schema: SCHEMA },
-        messages: [
-          { role: "system", content: SYSTEM },
-          { role: "user", content: JSON.stringify({ username, bio, chronotype: chrono, top_languages: langs, repos }) },
-        ],
-      }),
-    });
-    if (!res.ok) { console.error("openai", res.status, await res.text()); return null; }
-    const data = await res.json();
-    return JSON.parse(data.choices?.[0]?.message?.content ?? "null");
-  } catch (e) {
-    console.error("openai fallback:", (e as Error).name);
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-// Never trust the model blindly: repo names must exist, vector must be 12 finite numbers.
-function sanitize(ai: Classification | null, fb: Classification, repos: CompactRepo[]): { c: Classification; by: "ai" | "fallback" } {
-  if (!ai) return { c: fb, by: "fallback" };
-  const names = new Map(repos.map((r) => [r.name.toLowerCase(), r.name]));
-  const fixPick = (p: RepoPick | undefined, alt: RepoPick): RepoPick => {
-    const real = p && names.get(String(p.name).toLowerCase());
-    return real && KEYS.includes(p!.category) ? { name: real, reason: String(p!.reason).slice(0, 120), category: p!.category } : alt;
-  };
-  let scores = Array.isArray(ai.domain_scores) ? ai.domain_scores.slice(0, 12).map((x) => clamp(Number(x))) : [];
-  if (scores.length !== 12 || Math.max(...scores) === 0) scores = fb.domain_scores;
-  const primary = KEYS.includes(ai.primary_category) ? ai.primary_category : KEYS[scores.indexOf(Math.max(...scores))];
-  const subs = (ai.subcategories ?? []).filter((s) => ALL_SUBS.includes(s)).slice(0, 3);
-  return {
-    by: "ai",
-    c: {
-      primary_category: primary,
-      subcategories: subs.length >= 2 ? subs : fb.subcategories,
-      core_repo: fixPick(ai.core_repo, fb.core_repo),
-      outlier_repo: fixPick(ai.outlier_repo, fb.outlier_repo),
-      domain_scores: scores,
-      vibe_persona: String(ai.vibe_persona || fb.vibe_persona).slice(0, 40),
-      roast_line: String(ai.roast_line || fb.roast_line).slice(0, 160),
-    },
   };
 }
 
@@ -379,7 +328,7 @@ async function buildProfile(username: string, isSeed: boolean) {
   const [uRes, rRes, commits] = await Promise.all([
     fetch(`https://api.github.com/users/${username}`, { headers }),
     fetch(`https://api.github.com/users/${username}/repos?per_page=100&sort=updated`, { headers }),
-    commitSamples(username, headers),
+    commitData(username, headers),
   ]);
   if (uRes.status === 404) throw new HttpError(404, `GitHub user @${username} not found`);
   if ([403, 429].includes(uRes.status) || [403, 429].includes(rRes.status))
@@ -396,17 +345,39 @@ async function buildProfile(username: string, isSeed: boolean) {
     .map(([lang, n]) => ({ lang, pct: Math.round((n / langTotal) * 100) }));
   const stars = own.reduce((s, r) => s + (r.stargazers_count ?? 0), 0);
   const created = new Date(u.created_at);
-  const rh = commits
-    ? rhythm(commits, "local")
+  const rh = commits.samples
+    ? rhythm(commits.samples, "local")
     : rhythm(repos.filter((r) => r.pushed_at).map((r) => {
       const d = new Date(r.pushed_at!);
       return { hour: d.getUTCHours(), dow: d.getUTCDay() };
     }), "utc");
-  const compact = compactRepos(repos);
 
-  const fb = fallbackClassify(compact, { username, adj: rh.adj, totalStars: stars });
-  const ai = await aiClassify(username, u.bio, `${rh.chrono}, most active ${rh.window}`, top_languages, compact);
-  const { c, by } = sanitize(ai, fb, compact);
+  // own repos + commit counts; then pull in up to 2 org/other repos you actually commit to
+  const compact = compactRepos(repos);
+  const byName = new Map(compact.map((c) => [`${username}/${c.name}`.toLowerCase(), c]));
+  const external: string[] = [];
+  for (const [full, n] of [...commits.perRepo.entries()].sort((a, b) => b[1] - a[1])) {
+    const c = byName.get(full.toLowerCase());
+    if (c) c.commits = n;
+    else if (n >= 5 && external.length < 3) external.push(full);
+  }
+  const extRepos = await Promise.all(external.map(async (full) => {
+    try {
+      const r = await fetch(`https://api.github.com/repos/${full}`, { headers });
+      if (!r.ok) return null;
+      const repo = await r.json();
+      // reject mirrors/copies of someone's commits: must be an original repo, in an org or genuinely starred
+      if (repo.fork || (repo.owner?.type !== "Organization" && (repo.stargazers_count ?? 0) < 50)) return null;
+      const c = toCompact({ ...repo, fork: false }, repo.full_name);
+      c.commits = commits.perRepo.get(full) ?? 0;
+      return c;
+    } catch {
+      return null;
+    }
+  }));
+  const analysed = [...compact, ...extRepos.filter((x): x is CompactRepo => !!x)];
+
+  const c = classify(analysed, { username, adj: rh.adj, totalStars: stars, commitTotal: commits.total });
   const embedding = c.domain_scores.map((x) => +Math.max(0.02, x).toFixed(3)); // floor: no zero vectors
 
   return {
@@ -432,7 +403,7 @@ async function buildProfile(username: string, isSeed: boolean) {
     outlier_repo: c.outlier_repo,
     vibe_persona: c.vibe_persona,
     roast_line: c.roast_line,
-    classified_by: by,
+    classified_by: "rules",
     embedding: JSON.stringify(embedding),
     is_seed: isSeed,
     updated_at: new Date().toISOString(),
@@ -480,7 +451,7 @@ async function findGift(me: Profile, other: Profile, mine: Set<string>, who = "Y
       if (r.owner?.login?.toLowerCase() === me.username || mine.has(full) || r.archived || (r.stargazers_count ?? 0) < 20) continue;
       const { cat } = classifyRepo({
         name: r.name, description: (r.description ?? "").slice(0, 140), language: r.language,
-        topics: (r.topics ?? []).slice(0, 6), stars: r.stargazers_count, fork: false, pushed_at: "",
+        topics: (r.topics ?? []).slice(0, 6), stars: r.stargazers_count, fork: false, pushed_at: "", commits: 0,
       });
       const s = (cat === wanted[0] ? 3 : cat === wanted[1] ? 2 : 0) + 0.4 * Math.log10((r.stargazers_count ?? 0) + 1);
       if (!best || s > best.s) best = { r, s, cat };
@@ -495,69 +466,13 @@ async function findGift(me: Profile, other: Profile, mine: Set<string>, who = "Y
     }
     // no usable stars: gift one of their own repos instead
     const repoName = me.outlier_repo.category === other.outlier_repo.category ? other.outlier_repo.name : other.core_repo.name;
-    const rr = await fetch(`https://api.github.com/repos/${other.username}/${repoName}`, { headers });
+    const path = repoName.includes("/") ? repoName : `${other.username}/${repoName}`;
+    const rr = await fetch(`https://api.github.com/repos/${path}`, { headers });
     if (!rr.ok) return null;
     return toGift(await rr.json(), "built", `Built by ${who === "Your twin" ? "your twin" : who}. ${other.outlier_repo.name === repoName ? other.outlier_repo.reason : other.core_repo.reason}`);
   } catch {
     return null;
   }
-}
-
-// ---------- AI match blurbs (one batched call, 4s, template fallback) ----------
-type Blurb = { id: string; archetype: string; core_line: string; outlier_line: string; gift_reason: string };
-const BLURB_SCHEMA = {
-  name: "match_blurbs", strict: true,
-  schema: {
-    type: "object", additionalProperties: false, required: ["pairs"],
-    properties: {
-      pairs: {
-        type: "array",
-        items: {
-          type: "object", additionalProperties: false,
-          required: ["id", "archetype", "core_line", "outlier_line", "gift_reason"],
-          properties: {
-            id: { type: "string" }, archetype: { type: "string" }, core_line: { type: "string" },
-            outlier_line: { type: "string" }, gift_reason: { type: "string" },
-          },
-        },
-      },
-    },
-  },
-};
-const BLURB_SYSTEM = `You write the copy for a Spotify-Wrapped-style "Dev Twin" card. For each pair of developers ("you" and "them"):
-- archetype: 2-4 words naming the pair, e.g. "Full-Stack AI Builders", "Shader-Curious Backend Folks". For kind "nemesis": a playful opposites name, e.g. "Kernel vs. Canvas".
-- core_line: one sentence (max 18 words) on why their core repos align, or for nemesis why they clash. Mention both repo names.
-- outlier_line: one sentence (max 18 words) in the form "You built X; @them built Y." plus a short twist.
-- gift_reason: one sentence (max 16 words) on why "you" would like the gift repo. Empty string if no gift.
-Second person, playful, specific to what the repos do. Refer to the other developer only as @username, never he/she/they pronouns. Never comment on looks, identity, employer or personal life.`;
-
-async function aiBlurbs(items: unknown[]): Promise<Map<string, Blurb>> {
-  const key = Deno.env.get("OPENAI_API_KEY");
-  const out = new Map<string, Blurb>();
-  if (!key || !items.length) return out;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 4000);
-  try {
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST", signal: ctrl.signal,
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: Deno.env.get("OPENAI_MODEL") ?? "gpt-4o-mini",
-        temperature: 0.7,
-        response_format: { type: "json_schema", json_schema: BLURB_SCHEMA },
-        messages: [{ role: "system", content: BLURB_SYSTEM }, { role: "user", content: JSON.stringify(items) }],
-      }),
-    });
-    if (!res.ok) return out;
-    const data = await res.json();
-    const parsed = JSON.parse(data.choices?.[0]?.message?.content ?? "{}");
-    for (const b of parsed.pairs ?? []) if (b?.id) out.set(b.id, b);
-  } catch (e) {
-    console.error("blurbs fallback:", (e as Error).name);
-  } finally {
-    clearTimeout(timer);
-  }
-  return out;
 }
 
 // ---------- matching ----------
@@ -614,12 +529,16 @@ function basePairing(kind: Kind, me: Profile, other: Profile, score: number, gif
     archetype = `${L(myCore)} × ${L(theirCore)}`;
   }
 
-  const core_line = same_core
-    ? `${me.core_repo.name} and ${other.core_repo.name} live in the same corner of ${L(myCore)}.`
-    : `${me.core_repo.name} is ${L(myCore)}; ${other.core_repo.name} is ${L(theirCore)}.`;
+  const what = (r: Profile) => (r.blurb ? `${r.name} (${r.blurb.charAt(0).toLowerCase()}${r.blurb.slice(1)})` : r.name);
+  const sharedSub = shared_subcategories[0];
+  const core_line = kind === "nemesis"
+    ? `${what(me.core_repo)} vs ${what(other.core_repo)}. Zero overlap.`
+    : same_core
+    ? `${me.core_repo.name} and ${other.core_repo.name}: two takes on ${sharedSub ?? L(myCore)}.`
+    : `You pour your commits into ${L(myCore)}; ${at} into ${L(theirCore)}.`;
   const outlier_line = same_outlier
-    ? `You built ${me.outlier_repo.name}; ${at} built ${other.outlier_repo.name}. Same detour.`
-    : `You built ${me.outlier_repo.name}; ${at} built ${other.outlier_repo.name}.`;
+    ? `You built ${what(me.outlier_repo)}; ${at} built ${what(other.outlier_repo)}. Same detour.`
+    : `You built ${what(me.outlier_repo)}; ${at} built ${what(other.outlier_repo)}.`;
   const gap = hourGap(me.peak_hour, other.peak_hour);
   const rhythm_line = gap <= 2
     ? `Both push most between ${me.rhythm_window}`
@@ -711,23 +630,6 @@ Deno.serve(async (req) => {
     };
     if (room) pairs.room = basePairing("room", me, room.c, toScore(room.rr), roomGift);
     if (compareRaw) pairs.compare = basePairing("compare", me, compareRaw.c, toScore(compareRaw.rr), compareGift);
-
-    // AI polish for archetype / core_line / outlier_line / gift reason; templates stay if it fails
-    const brief = (p: Profile) => ({
-      username: p.username, core_repo: p.core_repo, outlier_repo: p.outlier_repo, subcategories: p.subcategories,
-    });
-    const blurbs = await aiBlurbs(Object.entries(pairs).map(([id, p]) => ({
-      id, kind: p.kind, you: brief(me), them: brief(p.profile),
-      gift: p.gift ? { repo: `${p.gift.owner}/${p.gift.repo}`, description: p.gift.description } : null,
-    })));
-    for (const [id, p] of Object.entries(pairs)) {
-      const b = blurbs.get(id);
-      if (!b) continue;
-      if (b.archetype) p.archetype = b.archetype.slice(0, 40);
-      if (b.core_line) p.core_line = b.core_line.slice(0, 140);
-      if (b.outlier_line) p.outlier_line = b.outlier_line.slice(0, 140);
-      if (p.gift && b.gift_reason) p.gift.reason = b.gift_reason.slice(0, 120);
-    }
 
     // log the headline match for the live ticker
     const main = pairs.compare ?? pairs.room ?? pairs.famous;

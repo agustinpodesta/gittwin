@@ -8,7 +8,7 @@ export const COPY = {
   subhead: "Spotify won't tell you who your Audio Twin is. GitTwin finds the developer who builds exactly like you, and shows you who they are.",
   howItWorks: [
     "Type any GitHub username",
-    "AI reads your repos: your main thing and your weird side project",
+    "We read your repos and commits: your main thing and your weird side project",
     "Meet the dev who shares both",
   ],
   inputPlaceholder: "github username",

@@ -2,7 +2,7 @@ import type { AnalyzeResponse, DevProfile, Gift, Pairing } from "./types";
 
 const base = {
   bio: null,
-  classified_by: "ai" as const,
+  classified_by: "rules" as const,
   updated_at: "2026-01-01T00:00:00Z",
 };
 

@@ -25,5 +25,10 @@ async function seedOne(u) {
   if (res.ok) { ok++; console.log(`✓ ${u}`); }
   else console.log(`✗ ${u}: ${res.status} ${body.error ?? ""}`);
 }
-for (let i = 0; i < SEEDS.length; i += 4) await Promise.all(SEEDS.slice(i, i + 4).map(seedOne));
+// One at a time, ~2.5s apart: GitHub's commit search allows 30 requests/min, and the commit
+// signal (core repo + local coding hours) is the best part of each profile.
+for (const u of SEEDS) {
+  await seedOne(u);
+  await new Promise((r) => setTimeout(r, 2500));
+}
 console.log(`\nSeeded ${ok}/${SEEDS.length}`);

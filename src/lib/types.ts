@@ -28,7 +28,7 @@ export const CATEGORY_EMOJI: Record<Category, string> = {
 };
 
 export type LangPct = { lang: string; pct: number };
-export type RepoPick = { name: string; reason: string; category: Category };
+export type RepoPick = { name: string; reason: string; category: Category; blurb?: string };
 
 export type DevProfile = {
   username: string;
@@ -49,14 +49,14 @@ export type DevProfile = {
   rhythm_window: string; // e.g. "11 PM – 2 AM"
   rhythm_tz: "local" | "utc";
   coding_chronotype: string; // e.g. "Nocturnal Owl"
-  // AI taxonomy
+  // Repo taxonomy (rules-based classifier)
   primary_category: Category;
   subcategories: string[]; // 2-3 labels, e.g. "RAG/pgvector"
   core_repo: RepoPick; // Spotify: your most-played song
   outlier_repo: RepoPick; // Spotify: your outlier song
   vibe_persona: string; // e.g. "Midnight AI Tinkerer"
   roast_line: string;
-  classified_by: "ai" | "fallback";
+  classified_by: "rules";
   is_seed: boolean; // true = famous builder from the seed pool
   updated_at: string;
 };

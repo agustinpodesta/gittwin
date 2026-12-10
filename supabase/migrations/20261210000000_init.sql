@@ -1,4 +1,4 @@
--- GitTwin schema: AI-classified developer DNA (12 domain scores in pgvector), matches feed, card storage.
+-- GitTwin schema: developer DNA (12 domain scores in pgvector), matches feed, card storage.
 create extension if not exists vector with schema extensions;
 
 create table if not exists public.dev_profiles (
@@ -18,7 +18,7 @@ create table if not exists public.dev_profiles (
   rhythm_tz           text not null default 'utc', -- 'local' (from commit tz offsets) | 'utc'
   public_repos_count  int,
   total_stars         int,
-  -- AI taxonomy (Spotify: top genre + top song + outlier song)
+  -- Repo taxonomy (Spotify: top genre + top song + outlier song)
   primary_category    text not null,
   subcategories       jsonb not null default '[]'::jsonb,  -- ["RAG/pgvector", ...]
   core_repo           jsonb not null,                       -- {name, reason, category}
@@ -26,7 +26,7 @@ create table if not exists public.dev_profiles (
   outlier_category    text generated always as (outlier_repo->>'category') stored,
   vibe_persona        text,
   roast_line          text,
-  classified_by       text not null default 'fallback',     -- 'ai' | 'fallback'
+  classified_by       text not null default 'rules',
   -- 12 domain scores in fixed taxonomy order:
   -- frontend_ui, backend_api, ai_agents, devtools_cli, systems_infra, data_ml,
   -- mobile_apps, game_dev, creative_coding, security_crypto, open_source_maintainer, hackathon_sprinter

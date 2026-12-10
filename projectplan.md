@@ -19,3 +19,4 @@
 - [ ] Polish: "Seoul Room Leaderboard" (top languages / chronotypes in the room)
 
 - [x] Demo prep: test matches cleared from the live ticker; 34/36 famous profiles with commit-based data
+- [ ] Submit https://gittwin.vercel.app + repo on supabase.com/builderday/city/seoul (user does this manually)

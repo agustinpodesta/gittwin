@@ -115,7 +115,7 @@ export default function ResultView({ data, onReset }: { data: AnalyzeResponse; o
           rel="noopener"
           className="block w-full rounded-2xl border border-white/15 bg-white/5 px-4 py-3 transition hover:bg-white/10"
         >
-          <div className="text-[10px] font-black uppercase tracking-widest text-white/50">{COPY.giftLabel}</div>
+          <div className="text-[10px] font-black uppercase tracking-widest text-white/50">{COPY.giftLabelFor(pairing.kind, pairing.profile.username)}</div>
           <div className="mt-1 flex items-center gap-1.5 truncate font-mono text-sm font-bold text-lime">
             {pairing.gift.owner}/{pairing.gift.repo} <ExternalLink size={12} className="shrink-0" />
           </div>

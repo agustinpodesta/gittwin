@@ -44,6 +44,8 @@ export const COPY = {
   inviteBanner: (inviter: string) => `@${inviter} wants to know how alike you two code.`,
   inviteSubmit: (inviter: string) => `Compare with @${inviter}`,
   giftLabel: "🎁 A GIFT FROM YOUR TWIN",
+  giftLabelFor: (kind: string, username: string) =>
+    kind === "compare" ? `🎁 A GIFT FROM @${username.toUpperCase()}` : "🎁 A GIFT FROM YOUR TWIN",
   rhythmLabel: "CODING RHYTHM",
   downloadStory: "Download story (9:16)",
   coreLabel: "CORE REPO",

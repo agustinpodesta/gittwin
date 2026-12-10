@@ -164,10 +164,7 @@ type CommitData = { samples: Sample[] | null; perRepo: Map<string, number>; tota
 async function commitData(username: string, headers: Record<string, string>): Promise<CommitData> {
   const empty = { samples: null, perRepo: new Map<string, number>(), total: 0 };
   try {
-    const res = await fetch(
-      `https://api.github.com/search/commits?q=author:${username}&sort=author-date&order=desc&per_page=100`,
-      { headers },
-    );
+    const res = await gh(`https://api.github.com/search/commits?q=author:${username}&sort=author-date&order=desc&per_page=100`);
     if (!res.ok) return empty;
     const data = await res.json();
     const samples: Sample[] = [];
@@ -245,9 +242,12 @@ function classifyRepo(r: CompactRepo): { cat: string; sub: string; hits: number 
 }
 
 const snippet = (d: string, words = 9) => {
-  const clean = d.replace(/[:\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, "").replace(/\s+/g, " ").trim().replace(/\.$/, "");
-  const parts = clean.split(" ");
-  return parts.length <= words ? clean : parts.slice(0, words).join(" ") + "…";
+  const clean = d.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, "").replace(/\s+/g, " ").trim();
+  // keep the first clause when it says enough ("A pocket three-body simulator: place three stars…")
+  const first = clean.split(/\s*[:—–|]\s*|\.\s/)[0].replace(/\.$/, "").trim();
+  const text = first.split(" ").length >= 3 ? first : clean.replace(/\.$/, "");
+  const parts = text.split(" ");
+  return parts.length <= words ? text : parts.slice(0, words).join(" ") + "…";
 };
 const endDot = (d: string) => (d.endsWith("…") ? d : d + ".");
 const daysAgo = (iso: string) => (iso ? (Date.now() - new Date(iso).getTime()) / 864e5 : 9999);
@@ -277,16 +277,20 @@ function classify(repos: CompactRepo[], ctx: { username: string; adj: string; to
   const primary = KEYS[domain_scores.indexOf(1)] ?? "hackathon_sprinter";
   const subcategories = [...subW.entries()].filter(([s]) => s !== "Fork Tinkerer").sort((a, b) => b[1] - a[1]).slice(0, 3).map(([s]) => s);
 
-  const pool = own.length ? own : tagged;
+  const isReadme = (r: { name: string }) => r.name.split("/").pop()!.toLowerCase() === ctx.username;
+  const pool = (own.length ? own : tagged).filter((r) => !isReadme(r));
   // CORE: where your commits go (most-played), else your most-starred repo
   const core = [...pool].sort((a, b) =>
     (b.commits * 3 + Math.log10(b.stars + 1)) - (a.commits * 3 + Math.log10(a.stars + 1)))[0];
   // OUTLIER: a real project (described or starred) from the category you invest in least
   const JUNK = /codesandbox|create-react-app|bootstrapped with|created with|boilerplate|template|sandbox|playground|dotfiles|github\.io|^test|test repo|hello.?world|my first|learning|tutorial|homework|course/i;
-  const realish = pool.filter((r) => r !== core && (r.description || r.stars >= 3) && !JUNK.test(`${r.name} ${r.description}`));
+  const tail = (n: string) => n.split("/").pop()!.toLowerCase();
+  const realish = pool.filter((r) => core && tail(r.name) !== tail(core.name) && (r.description || r.stars >= 3) && !JUNK.test(`${r.name} ${r.description}`));
   const others = realish.filter((r) => r.cat !== primary && r.cat !== core?.cat && r.hits >= 1)
     .sort((a, b) => domain_scores[KEYS.indexOf(a.cat)] - domain_scores[KEYS.indexOf(b.cat)] || b.stars - a.stars);
-  const outlier = others[0] ?? [...realish].sort((a, b) => a.pushed_at.localeCompare(b.pushed_at))[0] ?? core;
+  const anyOther = pool.filter((r) => core && tail(r.name) !== tail(core.name));
+  const outlier = others[0] ?? [...realish].sort((a, b) => a.pushed_at.localeCompare(b.pushed_at))[0]
+    ?? [...anyOther].sort((a, b) => b.stars - a.stars)[0];
 
   const coreWhy = core && core.commits >= 5 && ctx.commitTotal
     ? `${core.commits} of your last ${ctx.commitTotal} commits went here.`
@@ -295,12 +299,12 @@ function classify(repos: CompactRepo[], ctx: { username: string; adj: string; to
     ? { name: core.name, blurb: snippet(core.description || ""), category: core.cat,
       reason: `${core.description ? endDot(snippet(core.description)) + " " : ""}${coreWhy}` }
     : { name: "(no public repos)", blurb: "", reason: "A blank canvas. Or a very private person.", category: primary };
-  const outlier_repo = outlier && outlier !== core
+  const outlier_repo = outlier && tail(outlier.name) !== tail(core?.name ?? "")
     ? { name: outlier.name, blurb: snippet(outlier.description || ""), category: outlier.cat,
       reason: outlier.cat !== primary
         ? `${outlier.description ? endDot(snippet(outlier.description)) + " " : ""}Nothing else on the profile looks like it.`
         : `A relic from ${outlier.pushed_at.slice(0, 4)} that refuses to be archived.` }
-    : core_repo;
+    : { name: "(no side quests)", blurb: "", category: core_repo.category, reason: "All core, no detours. Respect." };
 
   return {
     primary_category: primary,
@@ -316,24 +320,39 @@ function classify(repos: CompactRepo[], ctx: { username: string; adj: string; to
 }
 
 // ---------- GitHub -> profile row ----------
+// A pasted token often carries quotes, brackets or a newline: clean it.
+const TOKEN = (Deno.env.get("GITHUB_TOKEN") ?? "").trim().replace(/^[<"']+|[>"']+$/g, "");
+let tokenRejected = false;
 function ghHeaders(): Record<string, string> {
-  const token = Deno.env.get("GITHUB_TOKEN");
   const h: Record<string, string> = { Accept: "application/vnd.github+json", "User-Agent": "gittwin" };
-  if (token) h.Authorization = `Bearer ${token}`;
+  if (TOKEN && !tokenRejected) h.Authorization = `Bearer ${TOKEN}`;
   return h;
+}
+// Every GitHub call goes through here. If GitHub rejects the token (401), log it loudly and
+// keep serving without it, so a bad secret can never take the app down mid-vote.
+async function gh(url: string): Promise<Response> {
+  const headers = ghHeaders();
+  const res = await fetch(url, { headers });
+  if (res.status === 401 && headers.Authorization) {
+    if (!tokenRejected) console.error("GITHUB_TOKEN rejected by GitHub (401). Falling back to unauthenticated requests.");
+    tokenRejected = true;
+    const { Authorization: _drop, ...anon } = headers;
+    return fetch(url, { headers: anon });
+  }
+  return res;
 }
 
 async function buildProfile(username: string, isSeed: boolean) {
   const headers = ghHeaders();
   const [uRes, rRes, commits] = await Promise.all([
-    fetch(`https://api.github.com/users/${username}`, { headers }),
-    fetch(`https://api.github.com/users/${username}/repos?per_page=100&sort=updated`, { headers }),
+    gh(`https://api.github.com/users/${username}`),
+    gh(`https://api.github.com/users/${username}/repos?per_page=100&sort=updated`),
     commitData(username, headers),
   ]);
   if (uRes.status === 404) throw new HttpError(404, `GitHub user @${username} not found`);
   if ([403, 429].includes(uRes.status) || [403, 429].includes(rRes.status))
     throw new HttpError(429, "GitHub rate limit hit, try again in a minute");
-  if (!uRes.ok || !rRes.ok) throw new HttpError(502, "GitHub API error");
+  if (!uRes.ok || !rRes.ok) throw new HttpError(502, `GitHub API error (${uRes.status}/${rRes.status})`);
   const u = await uRes.json();
   const repos: Repo[] = await rRes.json();
 
@@ -363,7 +382,7 @@ async function buildProfile(username: string, isSeed: boolean) {
   }
   const extRepos = await Promise.all(external.map(async (full) => {
     try {
-      const r = await fetch(`https://api.github.com/repos/${full}`, { headers });
+      const r = await gh(`https://api.github.com/repos/${full}`);
       if (!r.ok) return null;
       const repo = await r.json();
       // reject mirrors/copies of someone's commits: must be an original repo, in an org or genuinely starred
@@ -411,9 +430,11 @@ async function buildProfile(username: string, isSeed: boolean) {
 }
 
 // Fetch-or-refresh. Keeps is_seed once true (a famous builder stays famous).
-async function ensureProfile(username: string, seedMode: boolean) {
-  const { data: cached } = await db.from("dev_profiles").select("updated_at, is_seed").eq("username", username).maybeSingle();
-  if (cached && Date.now() - new Date(cached.updated_at).getTime() < CACHE_MS && (!seedMode || cached.is_seed)) return;
+// Profiles that missed the commit signal (GitHub search busy) are retried after 30 min instead of 6 h.
+async function ensureProfile(username: string, seedMode: boolean, force = false) {
+  const { data: cached } = await db.from("dev_profiles").select("updated_at, is_seed, rhythm_tz").eq("username", username).maybeSingle();
+  const ttl = cached?.rhythm_tz === "local" ? CACHE_MS : 30 * 60 * 1000;
+  if (!force && cached && Date.now() - new Date(cached.updated_at).getTime() < ttl && (!seedMode || cached.is_seed)) return;
   const fresh = await buildProfile(username, seedMode || cached?.is_seed === true);
   const { error } = await db.from("dev_profiles").upsert(fresh);
   if (error) throw error;
@@ -426,7 +447,7 @@ type GhRepo = any;
 
 async function starredSet(username: string): Promise<Set<string>> {
   try {
-    const res = await fetch(`https://api.github.com/users/${username}/starred?per_page=100`, { headers: ghHeaders() });
+    const res = await gh(`https://api.github.com/users/${username}/starred?per_page=100`);
     if (!res.ok) return new Set();
     return new Set((await res.json()).map((r: GhRepo) => String(r.full_name).toLowerCase()));
   } catch {
@@ -442,7 +463,7 @@ async function findGift(me: Profile, other: Profile, mine: Set<string>, who = "Y
     language: r.language ?? null, description: r.description ?? null, reason, source,
   });
   try {
-    const res = await fetch(`https://api.github.com/users/${other.username}/starred?per_page=50`, { headers });
+    const res = await gh(`https://api.github.com/users/${other.username}/starred?per_page=50`);
     const starred: GhRepo[] = res.ok ? await res.json() : [];
     const wanted = [me.outlier_repo.category, me.core_repo.category];
     let best: { r: GhRepo; s: number; cat: string } | null = null;
@@ -467,7 +488,7 @@ async function findGift(me: Profile, other: Profile, mine: Set<string>, who = "Y
     // no usable stars: gift one of their own repos instead
     const repoName = me.outlier_repo.category === other.outlier_repo.category ? other.outlier_repo.name : other.core_repo.name;
     const path = repoName.includes("/") ? repoName : `${other.username}/${repoName}`;
-    const rr = await fetch(`https://api.github.com/repos/${path}`, { headers });
+    const rr = await gh(`https://api.github.com/repos/${path}`);
     if (!rr.ok) return null;
     return toGift(await rr.json(), "built", `Built by ${who === "Your twin" ? "your twin" : who}. ${other.outlier_repo.name === repoName ? other.outlier_repo.reason : other.core_repo.reason}`);
   } catch {
@@ -530,13 +551,19 @@ function basePairing(kind: Kind, me: Profile, other: Profile, score: number, gif
   }
 
   const what = (r: Profile) => (r.blurb ? `${r.name} (${r.blurb.charAt(0).toLowerCase()}${r.blurb.slice(1)})` : r.name);
-  const sharedSub = shared_subcategories[0];
   const core_line = kind === "nemesis"
     ? `${what(me.core_repo)} vs ${what(other.core_repo)}. Zero overlap.`
     : same_core
-    ? `${me.core_repo.name} and ${other.core_repo.name}: two takes on ${sharedSub ?? L(myCore)}.`
+    ? `${me.core_repo.name} and ${other.core_repo.name}: two takes on ${L(myCore)}.`
     : `You pour your commits into ${L(myCore)}; ${at} into ${L(theirCore)}.`;
-  const outlier_line = same_outlier
+  const noSide = (r: Profile) => String(r.name).startsWith("(");
+  const outlier_line = noSide(me.outlier_repo) && noSide(other.outlier_repo)
+    ? `Neither of you has a side quest. All core, all the time.`
+    : noSide(other.outlier_repo)
+    ? `You built ${what(me.outlier_repo)}; ${at} has no side quests at all.`
+    : noSide(me.outlier_repo)
+    ? `${at} built ${what(other.outlier_repo)}; you have no side quests at all.`
+    : same_outlier
     ? `You built ${what(me.outlier_repo)}; ${at} built ${what(other.outlier_repo)}. Same detour.`
     : `You built ${what(me.outlier_repo)}; ${at} built ${what(other.outlier_repo)}.`;
   const gap = hourGap(me.peak_hour, other.peak_hour);
@@ -594,7 +621,7 @@ Deno.serve(async (req) => {
     if (vs && !USERNAME_RE.test(vs)) return json({ error: "That friend's username looks off" }, 400);
     if (vs === username) return json({ error: "Compare with someone else 😄" }, 400);
 
-    await Promise.all([ensureProfile(username, seedMode), vs ? ensureProfile(vs, false) : null]);
+    await Promise.all([ensureProfile(username, seedMode, seedMode && body.refresh === true), vs ? ensureProfile(vs, false) : null]);
     if (seedMode) return json({ ok: true, username });
 
     const names = vs ? [username, vs] : [username];

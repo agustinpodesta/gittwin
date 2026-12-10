@@ -59,7 +59,7 @@ function metaLines(p: DevProfile) {
   if (p.company) lines.push(`🏢 ${p.company}`);
   const year = new Date(p.github_created_at).getUTCFullYear();
   if (!Number.isNaN(year)) lines.push(`📅 Joined ${year} · ${Math.round(p.account_age_years)} yrs`);
-  lines.push(`👥 ${compact(p.public_repos_count)} repos · ${compact(p.followers)} followers`);
+  lines.push(`👥 ${compact(p.public_repos_count)} repo${p.public_repos_count === 1 ? "" : "s"} · ${compact(p.followers)} follower${p.followers === 1 ? "" : "s"}`);
   return lines;
 }
 
@@ -250,7 +250,7 @@ const TwinCard = forwardRef<HTMLDivElement, Props>(function TwinCard({ me, pairi
             {/* 10. gift or contrasts ~52px */}
             {pairing.gift ? (
               <div className="relative mt-2 rounded-xl border border-white/15 bg-white/[0.06] px-2.5 py-1.5">
-                <div className="text-[9px] font-black leading-[12px] tracking-[0.15em] text-white/60">{COPY.giftLabel}</div>
+                <div className="text-[9px] font-black leading-[12px] tracking-[0.15em] text-white/60">{COPY.giftLabelFor(pairing.kind, pairing.profile.username)}</div>
                 <div className="truncate font-mono text-[11px] font-bold leading-[14px]" style={{ color: c1 }}>
                   {pairing.gift.owner}/{pairing.gift.repo}
                 </div>

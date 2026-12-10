@@ -1,24 +1,24 @@
 // Every user-facing string in one place. Rule: a stranger should get it in 3 seconds.
-// The trick Spotify used: name a feeling people already have ("who else listens like me?")
-// and answer it with one tap. Ours: "who else codes like me?"
+// Spotify's Audio Twin (Wrapped, Dec 2026) answers "is anyone out there who listens just like me?"
+// but keeps the twin anonymous, and people went hunting for theirs. GitTwin's edge: we show you who it is.
 
 export const COPY = {
   brand: "GitTwin",
   headline: "Your code has a twin.",
-  subhead: "Spotify finds people who listen like you. GitTwin finds the developer who codes like you.",
+  subhead: "Spotify won't tell you who your Audio Twin is. GitTwin finds the developer who builds exactly like you, and shows you who they are.",
   howItWorks: [
     "Type any GitHub username",
-    "We read the public repos. No login needed.",
-    "Meet your Dev Twin and your Dev Nemesis",
+    "AI reads your repos: your main thing and your weird side project",
+    "Meet the dev who shares both",
   ],
   inputPlaceholder: "github username",
   ctaPrimary: "Find my twin",
   ctaRandom: "🎲 Random builder",
   loading: [
-    "Reading your commits…",
-    "Counting your 2 AM pushes…",
-    "Judging your fork habits…",
-    "Searching the room for your twin…",
+    "Reading your repos…",
+    "Finding your core repo…",
+    "Digging up your weirdest side project…",
+    "Searching the room for someone just as weird…",
   ],
   tickerLabel: "LIVE IN THE ROOM",
   tickerEmpty: "Waiting for the first match… be it.",
@@ -26,8 +26,16 @@ export const COPY = {
   tabNemesis: "⚔️ Dev Nemesis",
   twinLabel: "DEV TWIN",
   nemesisLabel: "DEV NEMESIS",
-  twinExplainer: "The developer whose GitHub looks most like yours.",
+  twinExplainer: "Same main thing. Same weird side quest.",
   nemesisExplainer: "Your exact opposite. Never let them review your PRs.",
+  coreLabel: "CORE REPO",
+  outlierLabel: "OUTLIER REPO",
+  twinPickLabel: "Your twin's repo for you",
+  rarity: (shared: number, pool: number) =>
+    shared <= 1
+      ? `You're the only dev of ${pool} here with this outlier.`
+      : `Only ${shared} of ${pool} devs here share your outlier.`,
+  follow: "Follow your twin on GitHub",
   download: "Download card",
   copyLink: "Copy share link",
   copied: "Link copied!",
@@ -39,6 +47,6 @@ export const COPY = {
 
 // Text for the Builder Day submission form / social posts.
 export const PITCH = {
-  oneLiner: "Spotify Wrapped for your GitHub: type a username, meet the developer who codes just like you, and the one who codes the exact opposite.",
-  short: "Spotify tells you who listens like you. GitTwin tells you who codes like you. No login. One username. One shareable card.",
+  oneLiner: "Spotify's Audio Twin, but for developers, and you get to meet yours. GitTwin reads your GitHub, finds your core repo and your outlier repo, and matches you with the dev who shares both.",
+  short: "Spotify won't tell you who your Audio Twin is. GitTwin will. One GitHub username, no login, one shareable card.",
 };

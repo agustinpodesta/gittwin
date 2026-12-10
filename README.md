@@ -15,18 +15,20 @@ Then download your card and post it.
 
 ## How it works (in one breath)
 
-Your public repos become a 16-number "developer DNA": languages, the hour you usually push, repo count, stars, account age and fork ratio. Postgres + `pgvector` finds the closest DNA in the room (your twin) and the furthest one (your nemesis).
+Spotify's Audio Twin feels personal because it matches your top taste **and** your outlier. GitTwin does the same with code. AI reads your top 25 repos and finds your **core repo** (your main thing) and your **outlier repo** (the weird side project nothing else on your profile looks like). It also scores you across 12 domains: Frontend, Backend, AI Agents, Devtools, Systems, Data/ML, Mobile, Game Dev, Creative Coding, Security, OSS Maintainer and Hackathon Sprinter.
+
+Postgres + `pgvector` pulls the closest profiles, then GitTwin re-ranks them so someone who shares your *outlier* wins. "You both anchor on AI Agents, with a shared detour into Creative Coding" is the moment we're after. The furthest profile is your nemesis.
 
 ## Supabase, used for real
 
 | Feature | What it does here |
 |---|---|
-| **Postgres + pgvector** | `dev_profiles.embedding vector(16)`, and the `find_dev_twins()` RPC uses cosine distance `<=>` to find the nearest (twin) and furthest (nemesis) profiles |
-| **Edge Functions** | `analyze-github` fetches GitHub, computes the stats (chronotype, zodiac, vibe badge, roast line), upserts the profile, matches and logs the result |
+| **Postgres + pgvector** | `dev_profiles.embedding vector(12)` holds the 12 domain scores, and the `find_dev_twins()` RPC uses cosine distance `<=>` for the 15 nearest candidates, the furthest profile (nemesis) and how rare your outlier is in the room |
+| **Edge Functions** | `analyze-github` fetches GitHub, classifies the repos (OpenAI structured outputs, with a deterministic keyword fallback if there's no key or the call takes over 5s), computes chronotype and zodiac, re-ranks for a shared outlier and logs the match |
 | **Realtime** | `postgres_changes` on `matches` drives the "Live in the room" ticker |
 | **Storage** | The public `twin-cards` bucket stores every exported PNG card |
 
-No LLM in the hot path. Everything is deterministic, so it's fast and never flakes during live voting.
+The AI is optional. Without `OPENAI_API_KEY`, or when the call is slow, a keyword classifier returns the exact same shape, so the app never breaks during live voting. Profiles are cached for 6 hours.
 
 ## Run it yourself
 
@@ -36,6 +38,7 @@ cp .env.example .env.local          # fill in your Supabase URL + anon/publishab
 npx supabase link --project-ref <ref>
 npx supabase db push                 # schema, RPC, RLS, realtime, storage bucket
 npx supabase secrets set GITHUB_TOKEN=<a no-scope GitHub token>   # optional: 60 → 5,000 req/hr
+npx supabase secrets set OPENAI_API_KEY=<key>                      # optional: AI classification (OPENAI_MODEL defaults to gpt-4o-mini)
 npx supabase functions deploy analyze-github
 node --env-file=.env.local scripts/seed.mjs   # seeds ~36 well-known builders
 npm run dev

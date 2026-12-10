@@ -1,4 +1,4 @@
--- GitTwin schema: profiles + 16-dim pgvector embeddings, matches feed, card storage.
+-- GitTwin schema: AI-classified developer DNA (12 domain scores in pgvector), matches feed, card storage.
 create extension if not exists vector with schema extensions;
 
 create table if not exists public.dev_profiles (
@@ -15,12 +15,23 @@ create table if not exists public.dev_profiles (
   peak_hour           int check (peak_hour between 0 and 23),
   public_repos_count  int,
   total_stars         int,
-  vibe_badge          text,
+  -- AI taxonomy (Spotify: top genre + top song + outlier song)
+  primary_category    text not null,
+  subcategories       jsonb not null default '[]'::jsonb,  -- ["RAG/pgvector", ...]
+  core_repo           jsonb not null,                       -- {name, reason, category}
+  outlier_repo        jsonb not null,                       -- {name, reason, category}
+  outlier_category    text generated always as (outlier_repo->>'category') stored,
+  vibe_persona        text,
   roast_line          text,
-  embedding           extensions.vector(16) not null,
+  classified_by       text not null default 'fallback',     -- 'ai' | 'fallback'
+  -- 12 domain scores in fixed taxonomy order:
+  -- frontend_ui, backend_api, ai_agents, devtools_cli, systems_infra, data_ml,
+  -- mobile_apps, game_dev, creative_coding, security_crypto, open_source_maintainer, hackathon_sprinter
+  embedding           extensions.vector(12) not null,
   is_seed             boolean not null default false,
   updated_at          timestamptz not null default now()
 );
+create index if not exists dev_profiles_outlier_idx on public.dev_profiles (outlier_category);
 
 create table if not exists public.matches (
   id                uuid primary key default gen_random_uuid(),
@@ -33,7 +44,9 @@ create table if not exists public.matches (
 );
 create index if not exists matches_created_at_idx on public.matches (created_at desc);
 
--- Twin = nearest by cosine distance, Nemesis = furthest. Pool is small (hundreds), so exact scan is fine.
+-- pgvector retrieval. Returns the 15 nearest candidates (the Edge Function re-ranks them,
+-- rewarding a shared OUTLIER, the rare overlap that makes a match feel personal),
+-- the single furthest profile (nemesis), and how rare the target's outlier is in the room.
 create or replace function public.find_dev_twins(target_username text)
 returns jsonb
 language sql
@@ -41,7 +54,7 @@ stable
 set search_path = public, extensions
 as $$
   with t as (
-    select embedding from dev_profiles where username = lower(target_username)
+    select embedding, outlier_category from dev_profiles where username = lower(target_username)
   ),
   ranked as (
     select p.*, (p.embedding <=> t.embedding) as dist
@@ -49,8 +62,11 @@ as $$
     where p.username <> lower(target_username)
   )
   select jsonb_build_object(
-    'twin',    (select to_jsonb(r) - 'embedding' from ranked r order by dist asc  limit 1),
-    'nemesis', (select to_jsonb(r) - 'embedding' from ranked r order by dist desc limit 1)
+    'candidates', coalesce((select jsonb_agg(to_jsonb(c) - 'embedding' order by c.dist)
+                            from (select * from ranked order by dist asc limit 15) c), '[]'::jsonb),
+    'nemesis',    (select to_jsonb(r) - 'embedding' from ranked r order by dist desc limit 1),
+    'pool_size',  (select count(*) from dev_profiles),
+    'shared_outlier', (select count(*) from dev_profiles p, t where p.outlier_category = t.outlier_category)
   );
 $$;
 

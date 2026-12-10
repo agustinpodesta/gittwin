@@ -6,6 +6,7 @@ const base = {
   is_seed: true,
   updated_at: "2026-01-01T00:00:00Z",
   bio: null,
+  classified_by: "ai" as const,
 };
 
 const a: DevProfile = {
@@ -24,7 +25,19 @@ const a: DevProfile = {
   coding_chronotype: "2:14 AM Nocturnal Owl",
   peak_hour: 2,
   total_stars: 420,
-  vibe_badge: "Midnight Merger",
+  primary_category: "ai_agents",
+  subcategories: ["RAG/pgvector", "LLM tooling", "Audio"],
+  core_repo: {
+    name: "rag-kit",
+    reason: "pgvector-powered RAG starter that most of their stars come from",
+    category: "ai_agents",
+  },
+  outlier_repo: {
+    name: "lofi-synth",
+    reason: "A WebAudio lo-fi beat generator, nothing else on the profile looks like it",
+    category: "creative_coding",
+  },
+  vibe_persona: "Midnight AI Tinkerer",
   roast_line: "Pushes to main at 2 AM.",
   is_seed: false,
 };
@@ -43,7 +56,18 @@ const twin: DevProfile = {
     { lang: "Python", pct: 5 },
   ],
   coding_chronotype: "1:40 AM Nocturnal Owl",
-  vibe_badge: "Component Wizard",
+  subcategories: ["RAG/pgvector", "Agent UIs", "Generative music"],
+  core_repo: {
+    name: "agent-ui",
+    reason: "Component kit for chat and agent interfaces",
+    category: "ai_agents",
+  },
+  outlier_repo: {
+    name: "synth-sketches",
+    reason: "Generative music experiments in the browser",
+    category: "creative_coding",
+  },
+  vibe_persona: "Component Wizard",
   is_seed: true,
 };
 
@@ -61,7 +85,19 @@ const nemesis: DevProfile = {
     { lang: "Makefile", pct: 2 },
   ],
   coding_chronotype: "9:05 AM Early Bird",
-  vibe_badge: "Kernel Overlord",
+  primary_category: "systems_infra",
+  subcategories: ["Kernel", "Version control"],
+  core_repo: {
+    name: "linux",
+    reason: "The kernel that runs most of the internet",
+    category: "systems_infra",
+  },
+  outlier_repo: {
+    name: "pinball-hacks",
+    reason: "A tiny game-dev side project, unlike anything else on the profile",
+    category: "game_dev",
+  },
+  vibe_persona: "Kernel Overlord",
   is_seed: true,
 };
 
@@ -71,15 +107,27 @@ export const MOCK_RESPONSE: AnalyzeResponse = {
   twin: {
     profile: twin,
     score: 94,
+    headline: "You both anchor on AI Agents, with a shared detour into Creative Coding",
+    same_core: true,
+    same_outlier: true,
+    shared_subcategories: ["RAG/pgvector"],
     shared_traits: ["TypeScript maximalist", "Night owl", "Ships on weekends", "Loves tiny libraries"],
     icebreaker: "Do you also rewrite your side project's folder structure at midnight?",
-    stack_overlap: 81,
   },
   nemesis: {
     profile: nemesis,
     score: 58,
+    headline: "You build agents, they build kernels, and your side quests never cross",
+    same_core: false,
+    same_outlier: false,
+    shared_subcategories: [],
     shared_traits: ["Opposite sleep schedule", "Never touches CSS", "Different stack entirely"],
     icebreaker: "Would you ever review a PR written in TypeScript?",
-    stack_overlap: 4,
   },
+  twin_pick: {
+    username: "shadcn",
+    repo: "synth-sketches",
+    reason: "Generative music in the browser, right up your lofi-synth alley.",
+  },
+  rarity: { shared_outlier: 3, pool_size: 48 },
 };

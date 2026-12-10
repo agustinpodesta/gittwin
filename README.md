@@ -1,6 +1,6 @@
 # GitTwin 👯
 
-**Spotify finds people who listen like you. GitTwin finds the developer who codes like you.**
+**Spotify Audio Twin, for your GitHub commits.**
 
 Type any GitHub username. No login. In about two seconds you meet:
 

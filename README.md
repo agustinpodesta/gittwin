@@ -1,36 +1,48 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# GitTwin 👯
 
-## Getting Started
+**Spotify finds people who listen like you. GitTwin finds the developer who codes like you.**
 
-First, run the development server:
+Type any GitHub username. No login. In about two seconds you meet:
+
+- 👯 **Your Dev Twin**, the developer whose GitHub looks most like yours (same languages, same 2 AM pushes, same fork habits)
+- ⚔️ **Your Dev Nemesis**, your exact opposite. Never let them review your PRs.
+
+Then download your card and post it.
+
+> Built in 90 minutes at **Supabase Builder Day Seoul**.
+
+---
+
+## How it works (in one breath)
+
+Your public repos become a 16-number "developer DNA": languages, the hour you usually push, repo count, stars, account age and fork ratio. Postgres + `pgvector` finds the closest DNA in the room (your twin) and the furthest one (your nemesis).
+
+## Supabase, used for real
+
+| Feature | What it does here |
+|---|---|
+| **Postgres + pgvector** | `dev_profiles.embedding vector(16)`, and the `find_dev_twins()` RPC uses cosine distance `<=>` to find the nearest (twin) and furthest (nemesis) profiles |
+| **Edge Functions** | `analyze-github` fetches GitHub, computes the stats (chronotype, zodiac, vibe badge, roast line), upserts the profile, matches and logs the result |
+| **Realtime** | `postgres_changes` on `matches` drives the "Live in the room" ticker |
+| **Storage** | The public `twin-cards` bucket stores every exported PNG card |
+
+No LLM in the hot path. Everything is deterministic, so it's fast and never flakes during live voting.
+
+## Run it yourself
 
 ```bash
+npm install
+cp .env.example .env.local          # fill in your Supabase URL + anon/publishable key
+npx supabase link --project-ref <ref>
+npx supabase db push                 # schema, RPC, RLS, realtime, storage bucket
+npx supabase secrets set GITHUB_TOKEN=<a no-scope GitHub token>   # optional: 60 → 5,000 req/hr
+npx supabase functions deploy analyze-github
+node --env-file=.env.local scripts/seed.mjs   # seeds ~36 well-known builders
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Add `?mock=1` to the URL to preview the result card without a backend. Share links look like `/?u=torvalds`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Next.js 15 · TypeScript · Tailwind · Supabase (Postgres, pgvector, Edge Functions, Realtime, Storage) · html-to-image · Vercel

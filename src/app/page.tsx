@@ -1,103 +1,176 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import confetti from "canvas-confetti";
+import { COPY } from "@/lib/copy";
+import { analyzeGithub } from "@/lib/supabase";
+import { MOCK_RESPONSE } from "@/lib/mock";
+import type { AnalyzeResponse } from "@/lib/types";
+import LiveTicker from "@/components/LiveTicker";
+import ResultView from "@/components/ResultView";
+
+const RANDOM = ["torvalds","gaearon","sindresorhus","antirez","levelsio","yyx990803","shadcn","rauchg","karpathy","leerob","t3dotgg","kentcdodds","wesbos","cassidoo","addyosmani","tj","mitchellh","geohot","ThePrimeagen","jessfraz","kelseyhightower","swyx","charliermarsh","Jarred-Sumner","pacocoursey","emilkowalski","Nutlope","hwchase17","simonw","steven-tey","dhh","mrdoob","sebmarkbage","tiangolo","ry","Rich-Harris"];
+
+function clean(raw: string) {
+  return raw
+    .trim()
+    .replace(/^https?:\/\/(www\.)?github\.com\//i, "")
+    .replace(/^github\.com\//i, "")
+    .replace(/^@/, "")
+    .split(/[/?#\s]/)[0];
+}
+
+function friendly(msg: string) {
+  const m = msg.toLowerCase();
+  if (m.includes("not found")) return COPY.notFound;
+  if (m.includes("rate")) return COPY.rateLimited;
+  return "Something went wrong. Please try again.";
+}
+
+function Home() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const [value, setValue] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [line, setLine] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<AnalyzeResponse | null>(null);
+  const started = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!loading) return;
+    const t = setInterval(() => setLine((l) => (l + 1) % COPY.loading.length), 1200);
+    return () => clearInterval(t);
+  }, [loading]);
+
+  const run = useCallback(
+    async (raw: string, mock = false) => {
+      const u = clean(raw);
+      if (!u) return;
+      setValue(u);
+      setError(null);
+      setResult(null);
+      setLine(0);
+      setLoading(true);
+      try {
+        const res = mock ? MOCK_RESPONSE : await analyzeGithub(u);
+        setResult(res);
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          confetti({ particleCount: 120, spread: 80, origin: { y: 0.4 }, colors: ["#1DB954", "#8B5CF6", "#F43F5E"] });
+        }
+        if (!mock) router.replace(`/?u=${encodeURIComponent(res.profile.username)}`, { scroll: false });
+      } catch (e) {
+        setError(friendly(e instanceof Error ? e.message : String(e)));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [router],
+  );
+
+  useEffect(() => {
+    const mock = params.get("mock") === "1";
+    const u = params.get("u");
+    const key = mock ? "mock" : u;
+    if (key && started.current !== key) {
+      started.current = key;
+      void run(mock ? MOCK_RESPONSE.profile.username : u!, mock);
+    }
+  }, [params, run]);
+
+  function reset() {
+    started.current = null;
+    setResult(null);
+    setError(null);
+    setValue("");
+    router.replace("/", { scroll: false });
+  }
+
+  function pick(u: string) {
+    started.current = u;
+    void run(u);
+  }
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <div className="flex min-h-screen flex-col">
+      <LiveTicker onPick={pick} />
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center px-4 py-10 sm:py-16">
+        {result ? (
+          <ResultView data={result} onReset={reset} />
+        ) : (
+          <>
+            <h1 className="bg-gradient-to-r from-lime via-purple to-coral bg-clip-text text-center font-display text-5xl font-bold leading-[0.95] tracking-tighter text-transparent sm:text-7xl">
+              {COPY.headline}
+            </h1>
+            <p className="mt-5 max-w-xl text-center text-base text-white/70 sm:text-lg">{COPY.subhead}</p>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
+            <ol className="mt-6 grid w-full max-w-xl gap-1.5 text-xs text-white/60 sm:grid-cols-3 sm:gap-3">
+              {COPY.howItWorks.map((s, i) => (
+                <li key={s} className="flex items-start gap-2">
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/15 text-[10px] font-bold text-white">{i + 1}</span>
+                  <span>{s}</span>
+                </li>
+              ))}
+            </ol>
+
+            <form
+              className="mt-8 flex w-full max-w-xl flex-col gap-3 sm:flex-row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                started.current = clean(value);
+                void run(value);
+              }}
+            >
+              <input
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                placeholder={COPY.inputPlaceholder}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                aria-label={COPY.inputPlaceholder}
+                className="min-w-0 flex-1 rounded-full border border-white/20 bg-white/5 px-5 py-3.5 text-base outline-none placeholder:text-white/40 focus:border-lime"
+              />
+              <button
+                type="submit"
+                disabled={loading || !clean(value)}
+                className="rounded-full bg-lime px-6 py-3.5 font-display text-base font-bold text-black transition hover:brightness-110 disabled:opacity-50"
+              >
+                {COPY.ctaPrimary}
+              </button>
+            </form>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => pick(RANDOM[Math.floor(Math.random() * RANDOM.length)])}
+              className="mt-3 rounded-full border border-white/20 px-5 py-2.5 text-sm font-semibold hover:bg-white/10 disabled:opacity-50"
+            >
+              {COPY.ctaRandom}
+            </button>
+
+            {loading && (
+              <p role="status" className="mt-8 animate-pulse text-center font-display text-lg text-lime">
+                {COPY.loading[line]}
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="mt-8 max-w-md rounded-xl border border-coral/40 bg-coral/10 px-4 py-3 text-center text-sm text-coral">
+                {error}
+              </p>
+            )}
+          </>
+        )}
       </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+      <footer className="px-4 py-6 text-center text-[11px] text-white/40">{COPY.footer}</footer>
     </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense fallback={null}>
+      <Home />
+    </Suspense>
   );
 }

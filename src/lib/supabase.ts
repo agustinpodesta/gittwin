@@ -6,10 +6,11 @@ const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
 export const supabase = createClient(url, anon);
 
-export async function analyzeGithub(username: string): Promise<AnalyzeResponse> {
+// vs = a friend's username: also returns `compare` (Spotify Blend-style 1v1).
+export async function analyzeGithub(username: string, vs?: string): Promise<AnalyzeResponse> {
   const { data, error } = await supabase.functions.invoke<AnalyzeResponse & { error?: string }>(
     "analyze-github",
-    { body: { username } },
+    { body: vs ? { username, vs } : { username } },
   );
   if (error) {
     // FunctionsHttpError carries the JSON body in context

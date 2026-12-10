@@ -6,13 +6,16 @@ create table if not exists public.dev_profiles (
   display_name        text,
   avatar_url          text,
   bio                 text,
-  location            text not null default 'Somewhere in the Cloud',
+  location            text,                        -- null = not set on GitHub (don't render)
+  company             text,
+  followers           int not null default 0,
   github_created_at   timestamptz,
   account_age_years   numeric,
-  zodiac_sign         text,
   top_languages       jsonb not null default '[]'::jsonb,  -- [{lang, pct}]
-  coding_chronotype   text,
+  coding_chronotype   text,                        -- "Nocturnal Owl"
   peak_hour           int check (peak_hour between 0 and 23),
+  rhythm_window       text,                        -- "11 PM – 2 AM"
+  rhythm_tz           text not null default 'utc', -- 'local' (from commit tz offsets) | 'utc'
   public_repos_count  int,
   total_stars         int,
   -- AI taxonomy (Spotify: top genre + top song + outlier song)
@@ -31,6 +34,7 @@ create table if not exists public.dev_profiles (
   is_seed             boolean not null default false,
   updated_at          timestamptz not null default now()
 );
+create index if not exists dev_profiles_seed_idx on public.dev_profiles (is_seed);
 create index if not exists dev_profiles_outlier_idx on public.dev_profiles (outlier_category);
 
 create table if not exists public.matches (
@@ -44,9 +48,10 @@ create table if not exists public.matches (
 );
 create index if not exists matches_created_at_idx on public.matches (created_at desc);
 
--- pgvector retrieval. Returns the 15 nearest candidates (the Edge Function re-ranks them,
--- rewarding a shared OUTLIER, the rare overlap that makes a match feel personal),
--- the single furthest profile (nemesis), and how rare the target's outlier is in the room.
+-- pgvector retrieval. Returns the 15 nearest FAMOUS builders (seed pool) and the 15 nearest
+-- people in the ROOM (everyone else). The Edge Function re-ranks both lists, rewarding a shared
+-- OUTLIER (the rare overlap that makes a match feel personal). Also returns the furthest profile
+-- (nemesis) and how rare the target's outlier is.
 create or replace function public.find_dev_twins(target_username text)
 returns jsonb
 language sql
@@ -62,8 +67,10 @@ as $$
     where p.username <> lower(target_username)
   )
   select jsonb_build_object(
-    'candidates', coalesce((select jsonb_agg(to_jsonb(c) - 'embedding' order by c.dist)
-                            from (select * from ranked order by dist asc limit 15) c), '[]'::jsonb),
+    'famous', coalesce((select jsonb_agg(to_jsonb(c) - 'embedding' order by c.dist)
+                        from (select * from ranked where is_seed order by dist asc limit 15) c), '[]'::jsonb),
+    'room',   coalesce((select jsonb_agg(to_jsonb(c) - 'embedding' order by c.dist)
+                        from (select * from ranked where not is_seed order by dist asc limit 15) c), '[]'::jsonb),
     'nemesis',    (select to_jsonb(r) - 'embedding' from ranked r order by dist desc limit 1),
     'pool_size',  (select count(*) from dev_profiles),
     'shared_outlier', (select count(*) from dev_profiles p, t where p.outlier_category = t.outlier_category)

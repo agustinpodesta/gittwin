@@ -28,9 +28,26 @@ export const COPY = {
   nemesisLabel: "DEV NEMESIS",
   twinExplainer: "Same main thing. Same weird side quest.",
   nemesisExplainer: "Your exact opposite. Never let them review your PRs.",
+  tabRoom: "👯 Room Twin",
+  tabFamous: "⭐ Famous Twin",
+  tabCompare: (friend: string) => `🤝 You × @${friend}`,
+  roomLabel: "ROOM TWIN",
+  famousLabel: "FAMOUS TWIN",
+  compareLabel: "BLEND",
+  roomExplainer: "The developer here today who builds most like you. Go find them.",
+  famousExplainer: "The famous builder whose GitHub looks most like yours.",
+  compareExplainer: "How your GitHub DNA lines up with your friend's.",
+  roomEmpty: "No one else in the room has searched yet. Share your link and be the first match.",
+  // Blend-style invite: the link carries YOUR username; the friend must enter theirs to see the score.
+  inviteCta: "Compare with a friend",
+  inviteCopied: "Invite link copied! Send it to a friend.",
+  inviteBanner: (inviter: string) => `@${inviter} wants to know how alike you two code.`,
+  inviteSubmit: (inviter: string) => `Compare with @${inviter}`,
+  giftLabel: "🎁 A GIFT FROM YOUR TWIN",
+  rhythmLabel: "CODING RHYTHM",
+  downloadStory: "Download story (9:16)",
   coreLabel: "CORE REPO",
   outlierLabel: "OUTLIER REPO",
-  twinPickLabel: "Your twin's repo for you",
   rarity: (shared: number, pool: number) =>
     shared <= 1
       ? `You're the only dev of ${pool} here with this outlier.`

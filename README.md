@@ -7,7 +7,12 @@ Type any GitHub username. No login. In about two seconds you meet:
 - 👯 **Your Dev Twin**, the developer whose GitHub looks most like yours (same languages, same 2 AM pushes, same fork habits)
 - ⚔️ **Your Dev Nemesis**, your exact opposite. Never let them review your PRs.
 
-Then download your card and post it.
+Then download your 9:16 story card and post it.
+
+**Three ways to match:**
+- 👯 **Room Twin**: the closest developer at the event today. Go find them.
+- ⭐ **Famous Twin**: the well-known builder whose GitHub looks most like yours.
+- 🤝 **Compare with a friend**: send `gittwin…/?vs=you`. Your friend only sees the score after entering their own username (Spotify Blend-style).
 
 > Built in 90 minutes at **Supabase Builder Day Seoul**.
 
@@ -24,7 +29,7 @@ Postgres + `pgvector` pulls the closest profiles, then GitTwin re-ranks them so 
 | Feature | What it does here |
 |---|---|
 | **Postgres + pgvector** | `dev_profiles.embedding vector(12)` holds the 12 domain scores, and the `find_dev_twins()` RPC uses cosine distance `<=>` for the 15 nearest candidates, the furthest profile (nemesis) and how rare your outlier is in the room |
-| **Edge Functions** | `analyze-github` fetches GitHub, classifies the repos (OpenAI structured outputs, with a deterministic keyword fallback if there's no key or the call takes over 5s), computes chronotype and zodiac, re-ranks for a shared outlier and logs the match |
+| **Edge Functions** | `analyze-github` fetches GitHub, classifies the repos (OpenAI structured outputs, with a deterministic keyword fallback if there's no key or the call takes over 5s), reads local coding hours from commit timezones, re-ranks for a shared outlier, picks a "gift" repo from your twin's stars, writes the pair copy and logs the match |
 | **Realtime** | `postgres_changes` on `matches` drives the "Live in the room" ticker |
 | **Storage** | The public `twin-cards` bucket stores every exported PNG card |
 
@@ -44,7 +49,7 @@ node --env-file=.env.local scripts/seed.mjs   # seeds ~36 well-known builders
 npm run dev
 ```
 
-Add `?mock=1` to the URL to preview the result card without a backend. Share links look like `/?u=torvalds`.
+Add `?mock=1` to the URL to preview the result card without a backend. Share links look like `/?u=torvalds`; invite links look like `/?vs=yourname`.
 
 ## Stack
 

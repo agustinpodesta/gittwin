@@ -14,8 +14,7 @@ const SEEDS = [
 ];
 
 let ok = 0;
-// The very first profile has an empty pool, so the function answers 503 "pool is empty" —
-// the profile is still stored. Count 503 as success.
+// seed_mode stores the profile as a famous builder and skips matching (returns {ok:true}).
 async function seedOne(u) {
   const res = await fetch(`${URL_}/functions/v1/analyze-github`, {
     method: "POST",
@@ -23,7 +22,7 @@ async function seedOne(u) {
     body: JSON.stringify({ username: u, seed_mode: true }),
   });
   const body = await res.json().catch(() => ({}));
-  if (res.ok || res.status === 503) { ok++; console.log(`✓ ${u}`); }
+  if (res.ok) { ok++; console.log(`✓ ${u}`); }
   else console.log(`✗ ${u}: ${res.status} ${body.error ?? ""}`);
 }
 for (let i = 0; i < SEEDS.length; i += 4) await Promise.all(SEEDS.slice(i, i + 4).map(seedOne));

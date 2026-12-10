@@ -35,45 +35,70 @@ export type DevProfile = {
   display_name: string | null;
   avatar_url: string | null;
   bio: string | null;
-  location: string;
-  github_created_at: string;
+  // Real GitHub metadata. null = not set on their profile -> don't render it.
+  location: string | null;
+  company: string | null;
+  github_created_at: string; // render as "Joined 2021 · 5 yrs"
   account_age_years: number;
-  zodiac_sign: string; // e.g. "♏ Scorpio"
-  top_languages: LangPct[]; // top 3, pct 0-100
-  coding_chronotype: string; // e.g. "2:14 AM Nocturnal Owl"
-  peak_hour: number; // 0-23 UTC
   public_repos_count: number;
+  followers: number;
   total_stars: number;
+  top_languages: LangPct[]; // top 3, pct 0-100, for the split bar
+  // Coding rhythm. Local time when we could read commit timezones, else UTC.
+  peak_hour: number; // 0-23
+  rhythm_window: string; // e.g. "11 PM – 2 AM"
+  rhythm_tz: "local" | "utc";
+  coding_chronotype: string; // e.g. "Nocturnal Owl"
+  // AI taxonomy
   primary_category: Category;
   subcategories: string[]; // 2-3 labels, e.g. "RAG/pgvector"
-  core_repo: RepoPick; // the repo that defines their DNA (Spotify: your top song)
-  outlier_repo: RepoPick; // their wildcard repo (Spotify: your outlier song)
+  core_repo: RepoPick; // Spotify: your most-played song
+  outlier_repo: RepoPick; // Spotify: your outlier song
   vibe_persona: string; // e.g. "Midnight AI Tinkerer"
   roast_line: string;
   classified_by: "ai" | "fallback";
-  is_seed: boolean;
+  is_seed: boolean; // true = famous builder from the seed pool
   updated_at: string;
 };
 
+// "A gift from your twin": a repo they built or starred that you haven't.
+export type Gift = {
+  owner: string;
+  repo: string;
+  url: string;
+  stars: number;
+  language: string | null;
+  description: string | null;
+  reason: string; // 1 sentence
+  source: "starred" | "built";
+};
+
+export type PairKind = "room" | "famous" | "nemesis" | "compare";
+
 export type Pairing = {
-  profile: DevProfile; // the matched dev
-  score: number; // 55-99
+  kind: PairKind;
+  profile: DevProfile; // the other dev
+  score: number; // 0-99. Twins land ~55-99; a compare can be low; nemesis = "% opposite"
+  archetype: string; // "Full-Stack AI Builders"; nemesis: "Opposite Ends of the Stack"
   headline: string; // "You both anchor on AI Agents, with a shared detour into Creative Coding"
-  same_core: boolean; // same primary_category
-  same_outlier: boolean; // same outlier category: the rare, delightful overlap
+  same_core: boolean;
+  same_outlier: boolean; // the rare overlap: make it the loudest thing on the card
   shared_subcategories: string[];
-  shared_traits: string[]; // 3-4 short strings
-  icebreaker: string; // 1 sentence
+  core_line: string; // why the core repos align (or clash)
+  outlier_line: string; // "You built a WebAudio synth; your twin built a Three.js shader playground"
+  rhythm_line: string; // "Both push most between 11 PM – 2 AM"
+  gift: Gift | null; // null for nemesis or when nothing fits
+  shared_traits: string[]; // 2-4 short strings
+  icebreaker: string;
 };
 
 export type AnalyzeResponse = {
   profile: DevProfile;
-  twin: Pairing;
+  room_twin: Pairing | null; // closest non-famous dev in the room; null if the room is empty
+  famous_twin: Pairing; // closest famous builder
   nemesis: Pairing;
-  // Spotify shows "a track your twin loves that you'd like" -> a repo your twin built
-  twin_pick: { username: string; repo: string; reason: string };
-  // "Only 3 of 48 devs in the room share your outlier"
-  rarity: { shared_outlier: number; pool_size: number };
+  compare: Pairing | null; // set when called with vs=<friend>
+  rarity: { shared_outlier: number; pool_size: number }; // pool = everyone analyzed
   match_id: string | null;
 };
 

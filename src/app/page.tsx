@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import confetti from "canvas-confetti";
 import { COPY } from "@/lib/copy";
 import { analyzeGithub } from "@/lib/supabase";
-import { MOCK_RESPONSE } from "@/lib/mock";
+import { getMock } from "@/lib/mock";
 import type { AnalyzeResponse } from "@/lib/types";
 import LiveTicker from "@/components/LiveTicker";
 import ResultView from "@/components/ResultView";
@@ -44,22 +44,43 @@ function Home() {
     return () => clearInterval(t);
   }, [loading]);
 
+  const vs = params.get("vs");
+  const uParam = params.get("u");
+  const isMock = params.get("mock") === "1";
+  const inviteMode = !!vs && !uParam && !isMock && !result;
+
   const run = useCallback(
-    async (raw: string, mock = false) => {
+    async (raw: string, opts: { mock?: boolean; vs?: string | null } = {}) => {
       const u = clean(raw);
       if (!u) return;
+      const friend = opts.vs ? clean(opts.vs) : "";
+      if (friend && u.toLowerCase() === friend.toLowerCase()) {
+        setError("That's the person who invited you 😄 — type your own username.");
+        return;
+      }
       setValue(u);
       setError(null);
       setResult(null);
       setLine(0);
       setLoading(true);
       try {
-        const res = mock ? MOCK_RESPONSE : await analyzeGithub(u);
+        const res = opts.mock ? getMock(friend || null) : await analyzeGithub(u, friend || undefined);
         setResult(res);
         if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          confetti({ particleCount: 120, spread: 80, origin: { y: 0.4 }, colors: ["#1DB954", "#8B5CF6", "#F43F5E"] });
+          const first = res.compare ?? res.room_twin ?? res.famous_twin;
+          if (first.same_outlier) {
+            const colors = ["#FDE047", "#F472B6", "#8B5CF6", "#1DB954"];
+            confetti({ particleCount: 220, spread: 110, origin: { y: 0.4 }, colors });
+            setTimeout(() => confetti({ particleCount: 120, angle: 60, spread: 70, origin: { x: 0, y: 0.6 }, colors }), 250);
+            setTimeout(() => confetti({ particleCount: 120, angle: 120, spread: 70, origin: { x: 1, y: 0.6 }, colors }), 250);
+          } else {
+            confetti({ particleCount: 120, spread: 80, origin: { y: 0.4 }, colors: ["#1DB954", "#8B5CF6", "#F43F5E"] });
+          }
         }
-        if (!mock) router.replace(`/?u=${encodeURIComponent(res.profile.username)}`, { scroll: false });
+        if (!opts.mock) {
+          const q = `/?u=${encodeURIComponent(res.profile.username)}${friend ? `&vs=${encodeURIComponent(friend)}` : ""}`;
+          router.replace(q, { scroll: false });
+        }
       } catch (e) {
         setError(friendly(e instanceof Error ? e.message : String(e)));
       } finally {
@@ -70,26 +91,30 @@ function Home() {
   );
 
   useEffect(() => {
-    const mock = params.get("mock") === "1";
-    const u = params.get("u");
-    const key = mock ? "mock" : u;
+    const key = isMock ? `mock|${vs ?? ""}` : uParam ? `${uParam}|${vs ?? ""}` : null;
     if (key && started.current !== key) {
       started.current = key;
-      void run(mock ? MOCK_RESPONSE.profile.username : u!, mock);
+      void run(isMock ? getMock().profile.username : uParam!, { mock: isMock, vs });
     }
-  }, [params, run]);
+  }, [isMock, uParam, vs, run]);
 
   function reset() {
     started.current = null;
     setResult(null);
     setError(null);
     setValue("");
-    router.replace("/", { scroll: false });
+    router.replace(vs && !uParam ? `/?vs=${encodeURIComponent(vs)}` : "/", { scroll: false });
   }
 
   function pick(u: string) {
-    started.current = u;
+    started.current = `${u}|`;
     void run(u);
+  }
+
+  function submit() {
+    const u = clean(value);
+    started.current = `${u}|${inviteMode ? vs : ""}`;
+    void run(value, { vs: inviteMode ? vs : null });
   }
 
   return (
@@ -97,13 +122,31 @@ function Home() {
       <LiveTicker onPick={pick} />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center px-4 py-10 sm:py-16">
         {result ? (
-          <ResultView data={result} onReset={reset} />
+          <ResultView key={`${result.profile.username}|${result.compare?.profile.username ?? ""}`} data={result} onReset={reset} />
         ) : (
           <>
-            <h1 className="bg-gradient-to-r from-lime via-purple to-coral bg-clip-text text-center font-display text-5xl font-bold leading-[0.95] tracking-tighter text-transparent sm:text-7xl">
-              {COPY.headline}
-            </h1>
-            <p className="mt-5 max-w-xl text-center text-base text-white/70 sm:text-lg">{COPY.subhead}</p>
+            {inviteMode ? (
+              <div className="flex flex-col items-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={`https://github.com/${vs}.png?size=96`}
+                  alt={vs!}
+                  width={96}
+                  height={96}
+                  className="h-24 w-24 rounded-3xl border-2 border-lime bg-zinc-800 object-cover shadow-[0_0_30px_rgba(29,185,84,0.4)]"
+                />
+                <h1 className="mt-5 max-w-xl bg-gradient-to-r from-lime via-purple to-coral bg-clip-text text-center font-display text-3xl font-bold leading-[1.05] tracking-tighter text-transparent sm:text-5xl">
+                  {COPY.inviteBanner(vs!)}
+                </h1>
+              </div>
+            ) : (
+              <>
+                <h1 className="bg-gradient-to-r from-lime via-purple to-coral bg-clip-text text-center font-display text-5xl font-bold leading-[0.95] tracking-tighter text-transparent sm:text-7xl">
+                  {COPY.headline}
+                </h1>
+                <p className="mt-5 max-w-xl text-center text-base text-white/70 sm:text-lg">{COPY.subhead}</p>
+              </>
+            )}
 
             <ol className="mt-6 grid w-full max-w-xl gap-1.5 text-xs text-white/60 sm:grid-cols-3 sm:gap-3">
               {COPY.howItWorks.map((s, i) => (
@@ -118,8 +161,7 @@ function Home() {
               className="mt-8 flex w-full max-w-xl flex-col gap-3 sm:flex-row"
               onSubmit={(e) => {
                 e.preventDefault();
-                started.current = clean(value);
-                void run(value);
+                submit();
               }}
             >
               <input
@@ -137,9 +179,10 @@ function Home() {
                 disabled={loading || !clean(value)}
                 className="rounded-full bg-lime px-6 py-3.5 font-display text-base font-bold text-black transition hover:brightness-110 disabled:opacity-50"
               >
-                {COPY.ctaPrimary}
+                {inviteMode ? COPY.inviteSubmit(vs!) : COPY.ctaPrimary}
               </button>
             </form>
+            {!inviteMode && (
             <button
               type="button"
               disabled={loading}
@@ -148,6 +191,7 @@ function Home() {
             >
               {COPY.ctaRandom}
             </button>
+            )}
 
             {loading && (
               <p role="status" className="mt-8 animate-pulse text-center font-display text-lg text-lime">

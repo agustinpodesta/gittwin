@@ -351,8 +351,8 @@ async function buildProfile(username: string, isSeed: boolean) {
   ]);
   if (uRes.status === 404) throw new HttpError(404, `GitHub user @${username} not found`);
   if ([403, 429].includes(uRes.status) || [403, 429].includes(rRes.status))
-    throw new HttpError(429, "GitHub rate limit hit, try again in a minute");
-  if (!uRes.ok || !rRes.ok) throw new HttpError(502, `GitHub API error (${uRes.status}/${rRes.status})`);
+    throw new HttpError(429, "busy: GitHub rate limit hit, try again in a minute");
+  if (!uRes.ok || !rRes.ok) throw new HttpError(uRes.status >= 500 || rRes.status >= 500 ? 503 : 502, `busy: GitHub API error (${uRes.status}/${rRes.status})`);
   const u = await uRes.json();
   const repos: Repo[] = await rRes.json();
 
@@ -435,7 +435,14 @@ async function ensureProfile(username: string, seedMode: boolean, force = false)
   const { data: cached } = await db.from("dev_profiles").select("updated_at, is_seed, rhythm_tz").eq("username", username).maybeSingle();
   const ttl = cached?.rhythm_tz === "local" ? CACHE_MS : 30 * 60 * 1000;
   if (!force && cached && Date.now() - new Date(cached.updated_at).getTime() < ttl && (!seedMode || cached.is_seed)) return;
-  const fresh = await buildProfile(username, seedMode || cached?.is_seed === true);
+  let fresh;
+  try {
+    fresh = await buildProfile(username, seedMode || cached?.is_seed === true);
+  } catch (e) {
+    // GitHub busy or flaky: an older reading beats an error screen.
+    if (cached && !seedMode && e instanceof HttpError && e.status !== 404) return;
+    throw e;
+  }
   const { error } = await db.from("dev_profiles").upsert(fresh);
   if (error) throw error;
 }
@@ -613,6 +620,12 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   try {
     const body = await req.json().catch(() => ({}));
+    if (typeof body.publish === "string") {
+      if (!/^[0-9a-f-]{36}$/i.test(body.publish)) return json({ error: "bad id" }, 400);
+      const { data: m } = await db.from("matches").select("user_a").eq("id", body.publish).maybeSingle();
+      if (m) await db.from("feed").update({ a_name: m.user_a }).eq("match_id", body.publish).is("a_name", null);
+      return json({ ok: true });
+    }
     const norm = (x: unknown) => String(x ?? "").trim().replace(/^@/, "").toLowerCase();
     const username = norm(body.username);
     const vs = body.vs ? norm(body.vs) : null;
@@ -663,6 +676,15 @@ Deno.serve(async (req) => {
     const { data: m } = await db.from("matches").insert({
       user_a: username, user_b: main.profile.username, similarity_score: main.score, shared_traits: main.shared_traits,
     }).select("id").single();
+    if (m?.id) {
+      await db.from("feed").insert({
+        match_id: m.id,
+        kind: main.kind,
+        score: main.score,
+        a_name: null,
+        b_name: main.profile.is_seed ? main.profile.username : null,
+      });
+    }
 
     return json({
       profile: me,

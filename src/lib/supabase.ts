@@ -25,6 +25,14 @@ export async function analyzeGithub(username: string, vs?: string): Promise<Anal
   return data;
 }
 
+// Sharing = consent: puts the searcher's own username on the live feed. Fire-and-forget.
+const published = new Set<string>();
+export function publishMatch(matchId: string | null) {
+  if (!matchId || published.has(matchId)) return;
+  published.add(matchId);
+  void supabase.functions.invoke("analyze-github", { body: { publish: matchId } }).catch(() => {});
+}
+
 export async function uploadCard(png: Blob, username: string, matchId: string | null) {
   const path = `${username}-${matchId ?? "x"}-${Date.now().toString(36)}.png`;
   const { error } = await supabase.storage

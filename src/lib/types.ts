@@ -102,6 +102,17 @@ export type AnalyzeResponse = {
   match_id: string | null;
 };
 
+// What the public live feed sees. Names are null unless the searcher shared (a) or the twin is famous (b).
+export type FeedRow = {
+  id: string;
+  match_id: string;
+  kind: "room" | "famous" | "compare";
+  score: number;
+  a_name: string | null;
+  b_name: string | null;
+  created_at: string;
+};
+
 export type MatchRow = {
   id: string;
   user_a: string;

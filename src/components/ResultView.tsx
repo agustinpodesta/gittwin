@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Download, Link2, RotateCcw, Check, UserPlus, Users, ExternalLink } from "lucide-react";
 import { COPY } from "@/lib/copy";
-import { uploadCard } from "@/lib/supabase";
+import { publishMatch, uploadCard } from "@/lib/supabase";
 import type { AnalyzeResponse, PairKind } from "@/lib/types";
 import TwinCard from "./TwinCard";
 
@@ -45,6 +45,7 @@ export default function ResultView({ data, onReset }: { data: AnalyzeResponse; o
   async function download() {
     if (!cardRef.current || busy) return;
     setBusy(true);
+    publishMatch(data.match_id);
     try {
       const { toPng } = await import("html-to-image");
       const dataUrl = await toPng(cardRef.current, { pixelRatio: 1080 / 405, cacheBust: true });
@@ -64,6 +65,7 @@ export default function ResultView({ data, onReset }: { data: AnalyzeResponse; o
   }
 
   async function copy(text: string, which: "link" | "invite") {
+    publishMatch(data.match_id);
     try {
       await navigator.clipboard.writeText(text);
       setCopied(which);
@@ -160,6 +162,7 @@ export default function ResultView({ data, onReset }: { data: AnalyzeResponse; o
           {copied === "link" ? <Check size={16} /> : <Link2 size={16} />} {copied === "link" ? COPY.copied : "Copy link"}
         </button>
       </div>
+      <p className="-mt-1 text-center text-[11px] leading-snug text-faint">{COPY.shareNote}</p>
       {kind !== "nemesis" && (
         <a
           href={`https://github.com/${pairing.profile.username}`}

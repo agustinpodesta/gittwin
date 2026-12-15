@@ -25,9 +25,11 @@ function clean(raw: string) {
 function friendly(msg: string) {
   const m = msg.toLowerCase();
   if (m.includes("not found")) return COPY.notFound;
-  if (m.includes("rate")) return COPY.rateLimited;
+  if (m.includes("busy") || m.includes("rate") || m.includes("non-2xx") || m.includes("fetch") || m.includes("failed to send")) return BUSY;
+  if (m.includes("doesn't look like") || m.includes("looks off") || m.includes("someone else")) return msg;
   return "Something went wrong. Please try again.";
 }
+const BUSY = "__busy__";
 
 function Home() {
   const router = useRouter();
@@ -37,6 +39,8 @@ function Home() {
   const [line, setLine] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
+  const [retryIn, setRetryIn] = useState(0);
+  const lastRun = useRef<{ raw: string; vs: string | null } | null>(null);
   const started = useRef<string | null>(null);
   const room = useRoom();
   const [picks, setPicks] = useState<string[]>([]);
@@ -49,6 +53,12 @@ function Home() {
     const t = setInterval(() => setLine((l) => (l + 1) % COPY.loading.length), 1200);
     return () => clearInterval(t);
   }, [loading]);
+
+  useEffect(() => {
+    if (retryIn <= 0) return;
+    const t = setTimeout(() => setRetryIn((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [retryIn]);
 
   const vs = params.get("vs");
   const uParam = params.get("u");
@@ -65,6 +75,7 @@ function Home() {
         return;
       }
       setValue(u);
+      lastRun.current = { raw: u, vs: friend || null };
       setError(null);
       setResult(null);
       setLine(0);
@@ -90,7 +101,9 @@ function Home() {
           router.replace(q, { scroll: false });
         }
       } catch (e) {
-        setError(friendly(e instanceof Error ? e.message : String(e)));
+        const f = friendly(e instanceof Error ? e.message : String(e));
+        setError(f);
+        if (f === BUSY) setRetryIn(20);
       } finally {
         setLoading(false);
       }
@@ -228,11 +241,29 @@ function Home() {
                 </div>
               </div>
             )}
-            {error && (
+            {error === BUSY ? (
+              <div role="alert" className="rise mt-6 rounded-2xl border border-line bg-surface p-4 shadow-soft">
+                <div className="flex items-start gap-3">
+                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-warm" />
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold">{COPY.busyTitle}</div>
+                    <p className="mt-1 text-sm text-muted">{COPY.busyBody}</p>
+                    <button
+                      type="button"
+                      disabled={retryIn > 0 || loading}
+                      onClick={() => lastRun.current && run(lastRun.current.raw, { vs: lastRun.current.vs })}
+                      className="press mt-3 rounded-xl bg-btn px-4 py-2 text-sm font-semibold text-btn-ink disabled:opacity-40"
+                    >
+                      {COPY.busyRetry(retryIn)}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : error ? (
               <p role="alert" className="rise mt-6 rounded-2xl border border-warm/30 bg-warm-soft px-4 py-3 text-sm font-medium text-warm">
                 {error}
               </p>
-            )}
+            ) : null}
 
             {!loading && (
               <div className="mt-10 flex flex-col gap-10">

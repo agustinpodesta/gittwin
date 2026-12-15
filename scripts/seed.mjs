@@ -5,12 +5,10 @@ const KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 if (!URL_ || !KEY) throw new Error("Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY");
 
 const SEEDS = [
-  "torvalds", "gaearon", "sindresorhus", "antirez", "levelsio", "yyx990803", "shadcn",
-  "rauchg", "karpathy", "leerob", "t3dotgg", "kentcdodds", "wesbos", "cassidoo",
-  "addyosmani", "tj", "mitchellh", "geohot", "ThePrimeagen", "jessfraz", "kelseyhightower",
-  "swyx", "charliermarsh", "Jarred-Sumner", "pacocoursey", "emilkowalski", "Nutlope",
-  "hwchase17", "simonw", "steven-tey", "dhh", "mrdoob", "sebmarkbage", "tiangolo", "ry",
-  "Rich-Harris",
+  // original 36
+  "torvalds", "gaearon", "sindresorhus", "antirez", "levelsio", "yyx990803", "shadcn", "rauchg", "karpathy", "leerob", "t3dotgg", "kentcdodds", "wesbos", "cassidoo", "addyosmani", "tj", "mitchellh", "geohot", "ThePrimeagen", "jessfraz", "kelseyhightower", "swyx", "charliermarsh", "Jarred-Sumner", "pacocoursey", "emilkowalski", "Nutlope", "hwchase17", "simonw", "steven-tey", "dhh", "mrdoob", "sebmarkbage", "tiangolo", "ry", "Rich-Harris",
+  // global pool (Dec 15): web, systems, AI/ML, games, mobile, security, crypto, devtools; Korea, Japan, China, India, Europe, LatAm, Africa
+  "acdlite", "adamwathan", "afc163", "ahastudio", "ajeetdsouza", "akien-mga", "akitaonrails", "andrewrk", "antfu", "atinux", "AUTOMATIC1111", "azu", "bartlomieju", "Beomi", "brendandburns", "brendangregg", "BurntSushi", "bvaughn", "calebporzio", "carlospolop", "chrismccord", "code-yeongyu", "colinhacks", "comfyanonymous", "dai-shi", "dandavison", "danielmiessler", "danielroe", "defunkt", "developit", "devongovett", "devxoul", "diego3g", "drcmda", "dtolnay", "evanw", "fabpot", "fasterthanlime", "fchollet", "felangel", "feross", "filipedeschamps", "floooh", "folke", "freekmurze", "gakonst", "gentilkiwi", "getify", "ggerganov", "gkjohnson", "gndx", "graykode", "gvanrossum", "hahwul", "hiteshchoudhary", "honnibal", "ines", "ireade", "isaacs", "jakevdp", "JakeWharton", "jaredpalmer", "jart", "jbeda", "jeresig", "jerryjliu", "jesseduffield", "jlongster", "jojoldu", "jonhoo", "josevalim", "julien-c", "junegunn", "junhoyeo", "jxnl", "karalabe", "kdy1", "kennethreitz", "kentonv", "kunal-kushwaha", "Kyubyong", "lidge-jun", "lllyasviel", "lucacasonato", "lucidrains", "lukeed", "marvinhagemeister", "matklad", "mattn", "matz", "midudev", "minimaxir", "minirang", "mitsuhiko", "mjackson", "mojombo", "Mugen87", "mxcl", "mxstbr", "ndb796", "nicklockwood", "nunomaduro", "ocornut", "onevcat", "outsideris", "paulirish", "pi0", "posva", "raon0211", "raysan5", "reduz", "rickiepark", "ring04h", "robpike", "rrousselGit", "rsc", "ruanyf", "rwightman", "ryanflorence", "s0md3v", "samchon", "samuelcolvin", "sayakpaul", "serranoarevalo", "sharkdp", "shykes", "sophiebits", "sorrycc", "soumith", "spf13", "steveklabnik", "swisskyrepo", "sxzz", "taylorotwell", "tenderlove", "thockin", "thomwolf", "tjdevries", "TkDodo", "Torantulino", "transitive-bullshit", "transmissions11", "trustin", "twostraws", "uhyo", "unicodeveloper", "utilForever", "vbuterin", "vjeux", "wesm", "willmcgugan", "wycats", "xenova", "Yeachan-Heo", "yoheinakajima", "yunjey", "yusukebe", "zenorocha", "ZeroCho", "zkat", "zzsza",
 ];
 
 // Optional: `node --env-file=.env.local scripts/seed.mjs --refresh user1 user2` re-analyzes just those.

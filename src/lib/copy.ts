@@ -20,11 +20,11 @@ export const COPY = {
     "Reading your repos…",
     "Finding your core repo…",
     "Digging up your weirdest side project…",
-    "Searching the room for someone just as weird…",
+    "Searching every dev who tried GitTwin for someone just as weird…",
   ],
   tickerLabel: "Live",
-  roomTitle: "Happening in the room",
-  roomCount: (n: number) => `${n} match${n === 1 ? "" : "es"} in the room`,
+  roomTitle: "Happening right now",
+  roomCount: (n: number) => `${n.toLocaleString()} match${n === 1 ? "" : "es"} so far`,
   tickerEmpty: "No matches yet. Be the first.",
   tabTwin: "👯 Dev Twin",
   tabNemesis: "Nemesis",
@@ -32,16 +32,16 @@ export const COPY = {
   nemesisLabel: "DEV NEMESIS",
   twinExplainer: "Same main thing. Same weird side quest.",
   nemesisExplainer: "Your exact opposite. Never let them review your PRs.",
-  tabRoom: "Room twin",
+  tabRoom: "Community twin",
   tabFamous: "Famous twin",
   tabCompare: (friend: string) => `You × @${friend}`,
-  roomLabel: "ROOM TWIN",
+  roomLabel: "COMMUNITY TWIN",
   famousLabel: "FAMOUS TWIN",
   compareLabel: "BLEND",
-  roomExplainer: "The developer here today who builds most like you. Go find them.",
+  roomExplainer: "Of everyone who has tried GitTwin, the developer who builds most like you.",
   famousExplainer: "The famous builder whose GitHub looks most like yours.",
   compareExplainer: "How your GitHub DNA lines up with your friend's.",
-  roomEmpty: "No one else in the room has searched yet. Share your link and be the first match.",
+  roomEmpty: "Not enough devs like you have tried GitTwin yet. Share your link: your community twin could be the next one.",
   // Blend-style invite: the link carries YOUR username; the friend must enter theirs to see the score.
   inviteCta: "Compare with a friend",
   inviteCopied: "Invite link copied! Send it to a friend.",
@@ -56,8 +56,8 @@ export const COPY = {
   outlierLabel: "OUTLIER REPO",
   rarity: (shared: number, pool: number) =>
     shared <= 1
-      ? `You're the only dev of ${pool} here with this outlier.`
-      : `Only ${shared} of ${pool} devs here share your outlier.`,
+      ? `You're the only one of ${pool.toLocaleString()} devs with this outlier.`
+      : `Only ${shared} of ${pool.toLocaleString()} devs share your outlier.`,
   follow: "Follow your twin on GitHub",
   download: "Download card",
   copyLink: "Copy share link",
@@ -67,6 +67,13 @@ export const COPY = {
   footerStack: "Postgres + pgvector · Edge Functions · Realtime · Storage",
   notFound: "We couldn't find that GitHub user. Check the spelling?",
   rateLimited: "GitHub is asking us to slow down. Try again in a minute.",
+  busyTitle: "GitTwin is very popular right now",
+  busyBody: "GitHub only lets us read so many profiles a minute. Yours is next in line: try again in a moment.",
+  busyRetry: (s: number) => (s > 0 ? `Try again in ${s}s` : "Try again"),
+  shareNote: "Sharing puts your username on the live feed. Until then you show up as “someone”.",
+  someone: "Someone",
+  aFriend: "a friend",
+  aDev: "a community dev",
 } as const;
 
 // Text for the Builder Day submission form / social posts.

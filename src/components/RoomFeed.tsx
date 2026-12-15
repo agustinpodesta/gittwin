@@ -64,45 +64,40 @@ export default function RoomFeed({
 }) {
   return (
     <section className="rise w-full" style={{ animationDelay: "300ms" }}>
-      <div className="mb-3 flex items-end justify-between">
-        <div>
-          <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-faint">
-            {count === null ? COPY.tickerLabel : COPY.roomCount(count)}
-          </div>
-          <h2 className="mt-0.5 text-xl font-extrabold tracking-[-0.03em]">{COPY.roomTitle}</h2>
-        </div>
-        <span className="flex items-center gap-1.5 text-[11px] text-muted">
-          <span className="live-dot h-1.5 w-1.5 rounded-full bg-accent" /> realtime
+      <div className="flex items-baseline justify-between border-b border-text pb-1.5 font-mono text-[11px] text-muted">
+        <span>$ git log --live</span>
+        <span className="flex items-center gap-1.5">
+          <span className="live-dot h-2 w-2 bg-pink" />
+          {count === null ? COPY.tickerLabel : COPY.roomCount(count)}
         </span>
       </div>
+      <h2 className="mt-4 text-[28px] font-extrabold leading-none tracking-[-0.04em]" style={{ fontStretch: "80%" }}>
+        {COPY.roomTitle}
+      </h2>
 
       {rows.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line-2 px-4 py-6 text-center text-sm text-muted">{COPY.tickerEmpty}</div>
+        <p className="mt-4 border-b border-dashed border-rule py-4 font-mono text-sm text-muted">{COPY.tickerEmpty}</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="mt-3 font-mono text-[13px]">
           {rows.map((r, i) => {
             const target = r.a_name ?? r.b_name;
             const other = r.b_name ? `@${r.b_name}` : r.kind === "compare" ? COPY.aFriend : COPY.aDev;
+            const hot = r.score >= 85;
             return (
-              <li key={r.id} className={r.id === fresh ? "sheet-up" : "rise"} style={r.id === fresh ? undefined : { animationDelay: `${380 + i * 60}ms` }}>
+              <li key={r.id} className={r.id === fresh ? "register" : "rise"} style={r.id === fresh ? undefined : { animationDelay: `${380 + i * 60}ms` }}>
                 <button
                   onClick={() => target && onPick(target)}
                   disabled={!target}
-                  className="press group flex w-full items-center gap-3 rounded-2xl border border-line bg-surface px-3 py-2.5 text-left shadow-soft enabled:hover:border-line-2 disabled:cursor-default"
+                  className="press flex w-full items-center gap-3 border-b border-dashed border-rule py-2.5 text-left enabled:hover:bg-blue-tint/50 disabled:cursor-default"
                 >
-                  <Pair a={r.a_name} b={r.b_name} />
-                  <span className="min-w-0 flex-1 truncate text-sm">
-                    <b className="font-semibold">{r.a_name ? `@${r.a_name}` : COPY.someone}</b>
-                    <span className="text-muted"> matched </span>
-                    {r.b_name ? <b className="font-semibold">{other}</b> : <span className="text-muted">{other}</span>}
+                  <span className="w-[7ch] shrink-0 text-faint">{r.match_id.slice(0, 7)}</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    <span className={r.a_name ? "font-bold text-blue" : "text-text"}>{r.a_name ? `@${r.a_name}` : COPY.someone.toLowerCase()}</span>
+                    <span className="text-faint"> ⇄ </span>
+                    <span className={r.b_name ? "font-bold text-pink" : "text-muted"}>{other}</span>
                   </span>
-                  <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-xs font-semibold ${
-                      r.score >= 85 ? "bg-accent-soft text-accent-ink" : "bg-surface-2 text-muted"
-                    }`}
-                  >
-                    {r.score}%
-                  </span>
+                  <span className={`shrink-0 px-1.5 font-bold ${hot ? "bg-pink text-text" : "text-text"}`}>{r.score}%</span>
+                  <span className="hidden w-[5ch] shrink-0 text-right text-faint sm:inline">{ago(r.created_at)}</span>
                 </button>
               </li>
             );
@@ -113,31 +108,12 @@ export default function RoomFeed({
   );
 }
 
-function Pair({ a, b }: { a: string | null; b: string | null }) {
-  return (
-    <span className="flex shrink-0 -space-x-2">
-      {[a, b].map((u, i) =>
-        u ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={i}
-            src={`https://github.com/${u}.png?size=64`}
-            alt=""
-            width={28}
-            height={28}
-            loading="lazy"
-            className="h-7 w-7 rounded-full border-2 border-surface bg-surface-2 object-cover"
-          />
-        ) : (
-          <span
-            key={i}
-            className="block h-7 w-7 rounded-full border-2 border-surface"
-            style={{ background: i === 0 ? "var(--accent-soft)" : "var(--warm-soft)" }}
-          />
-        ),
-      )}
-    </span>
-  );
+function ago(iso: string) {
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return "now";
+  if (s < 3600) return `${Math.floor(s / 60)}m`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h`;
+  return `${Math.floor(s / 86400)}d`;
 }
 
 // Anonymous rows are always distinct; named rows collapse to one per pair, newest first.

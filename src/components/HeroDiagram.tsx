@@ -1,89 +1,136 @@
-// The "how it works" card: you and your twin, joined by the two things that make a twin.
-// Pure SVG + CSS, no JS. Arcs draw in, dots flow along them, the nodes breathe.
+// Fig. 1: your contribution graph (blue ink) printed over your twin's (pink ink).
+// Where both of you committed, the inks overprint into a third color. That overlap is the match.
+// Pure SVG + CSS animation, deterministic (no hydration mismatch).
 
-const STEPS = ["Type a username", "We read your commits", "Core + outlier", "Meet your twin"];
+const COLS = 26;
+const ROWS = 7;
+const CELL = 11;
+const GAP = 3;
+
+function rand(i: number, seed: number) {
+  const x = Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+// Twins share a rhythm: correlated patterns with some independent noise.
+const cells = Array.from({ length: COLS * ROWS }, (_, i) => {
+  const col = Math.floor(i / ROWS);
+  const row = i % ROWS;
+  const weekend = row === 0 || row === 6;
+  const base = rand(i, 1);
+  const burst = Math.sin(col / 3.1) > 0.1 ? 0.25 : -0.05;
+  const you = base + burst - (weekend ? 0.25 : 0) > 0.55;
+  const twin = (rand(i, 7) < 0.7 ? base : rand(i, 3)) + burst - (weekend ? 0.15 : 0) > 0.57;
+  return { col, row, you, twin };
+});
 
 export default function HeroDiagram() {
+  const W = COLS * (CELL + GAP) - GAP;
+  const H = ROWS * (CELL + GAP) - GAP;
+  const pos = (c: { col: number; row: number }) => ({ x: c.col * (CELL + GAP), y: c.row * (CELL + GAP) });
+  const both = cells.filter((c) => c.you && c.twin).length;
+
   return (
-    <div
-      className="rise relative w-full overflow-hidden rounded-3xl border border-line bg-surface shadow-lift"
-      style={{ animationDelay: "120ms" }}
-    >
-      <div
-        className="pointer-events-none absolute inset-0 opacity-90"
-        style={{
-          background:
-            "radial-gradient(70% 90% at 0% 0%, var(--accent-soft), transparent 60%), radial-gradient(60% 80% at 100% 100%, var(--warm-soft), transparent 60%)",
-        }}
-      />
-      <div className="relative flex items-start justify-between px-5 pt-4 text-[11px] text-muted">
-        <span className="font-mono font-semibold tracking-[0.18em] text-text">GITTWIN</span>
-        <span className="hidden sm:inline">same main thing · same weird side quest</span>
+    <figure className="rise w-full" style={{ animationDelay: "120ms" }}>
+      <div className="flex items-baseline justify-between border-b border-text pb-1.5 font-mono text-[11px] text-muted">
+        <span>fig. 1 · two contribution graphs, one print</span>
+        <span className="hidden sm:inline">{both} shared days</span>
       </div>
 
-      <div className="relative mx-auto aspect-[560/250] w-full max-w-[560px]">
-        <svg viewBox="0 0 560 250" className="absolute inset-0 h-full w-full" fill="none" aria-hidden>
-          {/* core arc */}
-          <path d="M140 125 C 210 20, 350 20, 420 125" stroke="var(--line-2)" strokeWidth="2" />
-          <path className="draw" pathLength={1} d="M140 125 C 210 20, 350 20, 420 125" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" />
-          <path className="flow" d="M140 125 C 210 20, 350 20, 420 125" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" opacity="0.5" />
-          {/* outlier arc */}
-          <path d="M420 125 C 350 230, 210 230, 140 125" stroke="var(--line-2)" strokeWidth="2" />
-          <path className="draw" pathLength={1} style={{ animationDelay: "0.5s" }} d="M420 125 C 350 230, 210 230, 140 125" stroke="var(--warm)" strokeWidth="2.5" strokeLinecap="round" />
-          <path className="flow" d="M420 125 C 350 230, 210 230, 140 125" stroke="var(--warm)" strokeWidth="2.5" strokeLinecap="round" opacity="0.5" />
-          {/* nodes */}
-          <g className="breathe">
-            <circle cx="140" cy="125" r="30" fill="var(--accent)" />
-            <circle cx="140" cy="125" r="30" stroke="var(--surface)" strokeWidth="4" />
+      <div className="py-5">
+        <svg viewBox={`-2 -2 ${W + 4} ${H + 4}`} className="h-auto w-full" aria-label="Your commits in blue overprinted with your twin's commits in pink">
+          {/* empty grid */}
+          {cells.map((c, i) => (
+            <rect key={`e${i}`} {...pos(c)} width={CELL} height={CELL} fill="var(--paper-2)" />
+          ))}
+          {/* ink A: you */}
+          <g>
+            {cells.map((c, i) =>
+              c.you ? (
+                <rect key={`a${i}`} className="ink-in" style={{ animationDelay: `${c.col * 28}ms` }} {...pos(c)} width={CELL} height={CELL} fill="var(--blue)" />
+              ) : null,
+            )}
           </g>
-          <g className="breathe" style={{ animationDelay: "1.6s" }}>
-            <circle cx="420" cy="125" r="30" fill="var(--warm)" />
-            <circle cx="420" cy="125" r="30" stroke="var(--surface)" strokeWidth="4" />
+          {/* ink B: your twin, printed second, slightly off-register */}
+          <g style={{ mixBlendMode: "multiply" }} transform="translate(1.5 1)">
+            {cells.map((c, i) =>
+              c.twin ? (
+                <rect key={`b${i}`} className="ink-in" style={{ animationDelay: `${500 + c.col * 28}ms` }} {...pos(c)} width={CELL} height={CELL} fill="var(--pink)" />
+              ) : null,
+            )}
           </g>
-          <text x="140" y="131" textAnchor="middle" fill="#fff" fontSize="17" fontWeight="700">You</text>
-          <text x="420" y="132" textAnchor="middle" fill="#fff" fontSize="20" fontWeight="700">?</text>
         </svg>
-
-        {/* labels as HTML so they stay crisp and themeable */}
-        <Chip className="left-1/2 top-[11%] -translate-x-1/2" tone="accent">🎯 Core repo</Chip>
-        <Chip className="bottom-[10%] left-1/2 -translate-x-1/2" tone="warm">🃏 Outlier repo</Chip>
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center">
-          <div className="font-serif text-[clamp(28px,6vw,40px)] leading-none text-text">94%</div>
-          <div className="mt-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">dev twin</div>
-        </div>
-        <div className="absolute left-[25%] top-[75%] -translate-x-1/2 text-center text-[11px] leading-tight sm:text-xs">
-          <div className="font-semibold">your-next-app</div>
-          <div className="text-muted">+ a tiny game</div>
-        </div>
-        <div className="absolute left-[75%] top-[75%] -translate-x-1/2 text-center text-[11px] leading-tight sm:text-xs">
-          <div className="font-semibold">their-next-app</div>
-          <div className="text-muted">+ a tiny game</div>
-        </div>
       </div>
 
-      <ol className="relative flex flex-wrap justify-center gap-1.5 px-4 pb-4">
-        {STEPS.map((s, i) => (
-          <li
-            key={s}
-            className="rise flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold shadow-soft"
-            style={{ animationDelay: `${500 + i * 90}ms` }}
-          >
-            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-btn text-[10px] text-btn-ink">{i + 1}</span>
-            {s}
-          </li>
-        ))}
-      </ol>
-    </div>
+      <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-rule pt-2 text-xs text-muted">
+        <Key color="var(--blue)">you</Key>
+        <Key color="var(--pink)">your twin</Key>
+        <span className="flex items-center gap-1.5">
+          <span className="relative h-3 w-3">
+            <span className="absolute inset-0 bg-blue" />
+            <span className="absolute inset-0 bg-pink" style={{ mixBlendMode: "multiply" }} />
+          </span>
+          <b className="font-semibold text-text">both: that&apos;s the match</b>
+        </span>
+      </figcaption>
+    </figure>
   );
 }
 
-function Chip({ children, className, tone }: { children: React.ReactNode; className: string; tone: "accent" | "warm" }) {
+function Key({ color, children }: { color: string; children: React.ReactNode }) {
   return (
-    <span
-      className={`absolute whitespace-nowrap rounded-full border bg-surface px-2.5 py-1 text-[11px] font-semibold shadow-soft sm:text-xs ${className}`}
-      style={{ borderColor: tone === "accent" ? "var(--accent)" : "var(--warm)", color: tone === "accent" ? "var(--accent-ink)" : "var(--warm)" }}
-    >
+    <span className="flex items-center gap-1.5">
+      <span className="h-3 w-3" style={{ background: color }} />
       {children}
     </span>
+  );
+}
+
+// How it works, drawn as a git graph: your branch, your twin's branch, one merge.
+const STEPS: { hash: string; text: string; who: "you" | "twin" | "merge" }[] = [
+  { hash: "a1f3c2e", text: "Type any GitHub username", who: "you" },
+  { hash: "9be04d1", text: "We read your repos and your last 100 commits", who: "you" },
+  { hash: "77c1aa0", text: "We find your core repo and your weirdest side project", who: "you" },
+  { hash: "HEAD", text: "Meet the developer who shares both", who: "merge" },
+];
+const ROW = 46;
+
+export function CommitLog() {
+  const h = STEPS.length * ROW;
+  const y = (i: number) => i * ROW + ROW / 2;
+  return (
+    <section className="rise w-full" style={{ animationDelay: "220ms" }}>
+      <div className="border-b border-text pb-1.5 font-mono text-[11px] text-muted">$ git log --graph how-it-works</div>
+      <div className="relative mt-1 flex">
+        <svg width="44" height={h} viewBox={`0 0 44 ${h}`} className="shrink-0" aria-hidden>
+          <path className="draw" pathLength={1} d={`M12 ${y(0)} L12 ${y(3)}`} stroke="var(--blue)" strokeWidth="2.5" fill="none" />
+          <path
+            className="draw"
+            pathLength={1}
+            style={{ animationDelay: "0.4s" }}
+            d={`M32 ${y(0) - 6} L32 ${y(2)} C32 ${y(3) - 10}, 12 ${y(3) - 18}, 12 ${y(3)}`}
+            stroke="var(--pink)"
+            strokeWidth="2.5"
+            fill="none"
+          />
+          {[0, 1, 2].map((i) => (
+            <circle key={i} cx="12" cy={y(i)} r="5" fill="var(--paper)" stroke="var(--blue)" strokeWidth="2.5" />
+          ))}
+          {[0, 1, 2].map((i) => (
+            <circle key={`t${i}`} cx="32" cy={y(i)} r="3.5" fill="var(--pink)" />
+          ))}
+          <rect x="5" y={y(3) - 7} width="14" height="14" fill="var(--blue)" />
+          <rect x="8" y={y(3) - 4} width="14" height="14" fill="var(--pink)" style={{ mixBlendMode: "multiply" }} />
+        </svg>
+        <ol className="min-w-0 flex-1">
+          {STEPS.map((s) => (
+            <li key={s.hash} className="flex items-center gap-3 border-b border-dashed border-rule" style={{ height: ROW }}>
+              <code className={`shrink-0 font-mono text-[11px] ${s.who === "merge" ? "font-bold text-pink" : "text-faint"}`}>{s.hash}</code>
+              <span className={`truncate text-[15px] ${s.who === "merge" ? "font-bold" : ""}`}>{s.text}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
   );
 }

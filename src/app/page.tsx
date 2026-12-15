@@ -7,7 +7,8 @@ import { analyzeGithub } from "@/lib/supabase";
 import { getMock } from "@/lib/mock";
 import type { AnalyzeResponse } from "@/lib/types";
 import TopBar, { Logo } from "@/components/TopBar";
-import HeroDiagram from "@/components/HeroDiagram";
+import HeroDiagram, { CommitLog } from "@/components/HeroDiagram";
+import Riso from "@/components/Riso";
 import RoomFeed, { useRoom } from "@/components/RoomFeed";
 import ResultView from "@/components/ResultView";
 
@@ -88,12 +89,12 @@ function Home() {
           const confetti = (await import("canvas-confetti")).default;
           const first = res.compare ?? res.room_twin ?? res.famous_twin;
           if (first.same_outlier) {
-            const colors = ["#10b981", "#f59e0b", "#121418", "#fb923c"];
+            const colors = ["#2f4ad0", "#ff4fa3", "#ffc627", "#1b2140"];
             confetti({ particleCount: 220, spread: 110, origin: { y: 0.4 }, colors });
             setTimeout(() => confetti({ particleCount: 120, angle: 60, spread: 70, origin: { x: 0, y: 0.6 }, colors }), 250);
             setTimeout(() => confetti({ particleCount: 120, angle: 120, spread: 70, origin: { x: 1, y: 0.6 }, colors }), 250);
           } else {
-            confetti({ particleCount: 120, spread: 80, origin: { y: 0.4 }, colors: ["#10b981", "#f59e0b", "#121418"] });
+            confetti({ particleCount: 120, spread: 80, origin: { y: 0.4 }, colors: ["#2f4ad0", "#ff4fa3", "#1b2140"] });
           }
         }
         if (!opts.mock) {
@@ -140,63 +141,62 @@ function Home() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <TopBar onHome={reset} />
-      <main className="mx-auto flex w-full max-w-[640px] flex-1 flex-col px-5 pb-16 pt-10 sm:pt-14">
+      <TopBar onHome={reset} count={room.count} />
+      <main className="mx-auto flex w-full max-w-[680px] flex-1 flex-col px-5 pb-16 pt-8 sm:pt-12">
         {result ? (
           <ResultView key={`${result.profile.username}|${result.compare?.profile.username ?? ""}`} data={result} onReset={reset} />
         ) : (
           <>
             {inviteMode ? (
               <div className="rise">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={`https://github.com/${vs}.png?size=128`}
-                  alt={vs!}
-                  width={72}
-                  height={72}
-                  className="pop h-[72px] w-[72px] rounded-full border-4 border-surface bg-surface-2 object-cover shadow-lift"
-                />
-                <h1 className="mt-5 text-[clamp(34px,7vw,52px)] font-extrabold leading-[0.98] tracking-[-0.045em]">
-                  <span className="font-serif font-medium text-accent">@{vs}</span> wants to know how alike you two code.
+                <div className="flex items-center gap-3 font-mono text-xs text-muted">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`https://github.com/${vs}.png?size=96`} alt="" width={40} height={40} className="pop h-10 w-10 border-2 border-text bg-surface-2 object-cover" />
+                  <span>an invite from @{vs}</span>
+                </div>
+                <h1 className="mt-5 text-[clamp(38px,8vw,64px)] font-extrabold leading-[0.92] tracking-[-0.045em]" style={{ fontStretch: "82%" }}>
+                  How alike do you and <Riso animate>@{vs}</Riso> code?
                 </h1>
-                <p className="mt-4 text-[17px] leading-relaxed text-muted">Type your GitHub username. You&apos;ll see your score side by side.</p>
+                <p className="mt-4 max-w-[520px] text-[17px] leading-relaxed text-muted">Type your GitHub username. You&apos;ll get one score and a card you can both share.</p>
               </div>
             ) : (
               <div className="rise">
-                <h1 className="text-[clamp(44px,9vw,68px)] font-extrabold leading-[0.95] tracking-[-0.05em]">
-                  {COPY.headlineLead} <span className="font-serif font-medium tracking-[-0.02em] text-accent">{COPY.headlineAccent}</span>
+                <p className="font-mono text-xs text-muted">Spotify Audio Twin, for your GitHub</p>
+                <h1 className="mt-3 text-[clamp(52px,12vw,104px)] font-extrabold leading-[0.86] tracking-[-0.05em]" style={{ fontStretch: "75%" }}>
+                  {COPY.headlineLead}{" "}
+                  <Riso animate dx={5} dy={3}>
+                    {COPY.headlineAccent}
+                  </Riso>
                 </h1>
-                <p className="mt-5 max-w-[520px] text-[17px] leading-relaxed text-muted">
+                <p className="mt-6 max-w-[540px] text-[18px] leading-relaxed text-muted">
                   Spotify won&apos;t tell you who your Audio Twin is. GitTwin finds the developer who builds{" "}
-                  <b className="font-semibold text-text">exactly like you</b>, and shows you who they are.
+                  <span className="bg-pink-tint px-0.5 text-text">exactly like you</span>, and shows you who they are.
                 </p>
               </div>
             )}
 
             <form
-              className="rise mt-7 flex w-full items-center gap-2 rounded-2xl border border-line bg-surface p-1.5 pl-4 shadow-soft transition focus-within:border-accent focus-within:shadow-lift"
+              className="rise mt-8 flex w-full items-stretch gap-3"
               style={{ animationDelay: "80ms" }}
               onSubmit={(e) => {
                 e.preventDefault();
                 submit();
               }}
             >
-              <span className="hidden font-mono text-sm text-faint sm:inline">github.com/</span>
-              <input
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-                placeholder={COPY.inputPlaceholder}
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                aria-label={COPY.inputPlaceholder}
-                className="min-w-0 flex-1 bg-transparent py-2.5 font-mono text-base outline-none placeholder:text-faint sm:-ml-1.5"
-              />
-              <button
-                type="submit"
-                disabled={loading || !clean(value)}
-                className="press shrink-0 rounded-xl bg-btn px-4 py-2.5 text-sm font-semibold text-btn-ink disabled:opacity-40 sm:px-5"
-              >
+              <label className="flex min-w-0 flex-1 items-center border-2 border-text bg-paper px-3 focus-within:border-blue">
+                <span className="hidden font-mono text-sm text-faint sm:inline">github.com/</span>
+                <input
+                  value={value}
+                  onChange={(e) => setValue(e.target.value)}
+                  placeholder={COPY.inputPlaceholder}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  aria-label={COPY.inputPlaceholder}
+                  className="min-w-0 flex-1 bg-transparent py-3 font-mono text-base outline-none placeholder:text-faint"
+                />
+              </label>
+              <button type="submit" disabled={loading || !clean(value)} className="ink-btn shrink-0 px-4 text-[15px] font-bold sm:px-6">
                 {loading ? (
                   "Matching…"
                 ) : inviteMode ? (
@@ -211,75 +211,71 @@ function Home() {
             </form>
 
             {!inviteMode && picks.length > 0 && (
-              <div className="rise mt-3 flex flex-wrap items-center gap-1.5" style={{ animationDelay: "140ms" }}>
-                <span className="mr-1 text-xs text-faint">{COPY.ctaRandom}:</span>
-                {picks.map((u) => (
-                  <button
-                    key={u}
-                    type="button"
-                    disabled={loading}
-                    onClick={() => pick(u)}
-                    className="press flex items-center gap-1.5 rounded-full border border-line bg-surface py-1 pl-1 pr-2.5 text-xs font-semibold hover:border-line-2 disabled:opacity-50"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`https://github.com/${u}.png?size=40`} alt="" width={20} height={20} className="h-5 w-5 rounded-full bg-surface-2" />
-                    {u}
-                  </button>
+              <p className="rise mt-3 font-mono text-xs text-muted" style={{ animationDelay: "140ms" }}>
+                or try{" "}
+                {picks.map((u, i) => (
+                  <span key={u}>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => pick(u)}
+                      className="press text-text underline decoration-pink decoration-2 underline-offset-4 hover:text-blue disabled:opacity-50"
+                    >
+                      @{u}
+                    </button>
+                    {i < picks.length - 1 ? ", " : ""}
+                  </span>
                 ))}
-              </div>
+              </p>
             )}
 
             {loading && (
-              <div role="status" className="rise mt-6 rounded-2xl border border-line bg-surface p-4 shadow-soft">
-                <div className="flex items-center gap-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`https://github.com/${clean(value)}.png?size=80`} alt="" width={40} height={40} className="h-10 w-10 rounded-full bg-surface-2" />
-                  <div className="min-w-0 flex-1">
-                    <div key={line} className="rise truncate text-sm font-semibold">{COPY.loading[line]}</div>
-                    <div className="skel mt-2 h-2 w-2/3 rounded-full" />
+              <div role="status" className="rise mt-6 border-l-4 border-blue bg-paper-2/60 px-4 py-3 font-mono text-[13px]">
+                {COPY.loading.slice(0, line + 1).map((l, i) => (
+                  <div key={l} className={i === line ? "cursor text-text" : "text-faint"}>
+                    <span className="text-pink">›</span> {l}
+                    {i < line ? <span className="text-blue"> ok</span> : null}
                   </div>
-                </div>
+                ))}
               </div>
             )}
             {error === BUSY ? (
-              <div role="alert" className="rise mt-6 rounded-2xl border border-line bg-surface p-4 shadow-soft">
-                <div className="flex items-start gap-3">
-                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-warm" />
-                  <div className="min-w-0 flex-1">
-                    <div className="font-semibold">{COPY.busyTitle}</div>
-                    <p className="mt-1 text-sm text-muted">{COPY.busyBody}</p>
-                    <button
-                      type="button"
-                      disabled={retryIn > 0 || loading}
-                      onClick={() => lastRun.current && run(lastRun.current.raw, { vs: lastRun.current.vs })}
-                      className="press mt-3 rounded-xl bg-btn px-4 py-2 text-sm font-semibold text-btn-ink disabled:opacity-40"
-                    >
-                      {COPY.busyRetry(retryIn)}
-                    </button>
-                  </div>
-                </div>
+              <div role="alert" className="rise mt-6 border-2 border-text p-4">
+                <div className="font-bold">{COPY.busyTitle}</div>
+                <p className="mt-1 text-sm text-muted">{COPY.busyBody}</p>
+                <button
+                  type="button"
+                  disabled={retryIn > 0 || loading}
+                  onClick={() => lastRun.current && run(lastRun.current.raw, { vs: lastRun.current.vs })}
+                  className="ink-btn mt-3 px-4 py-2 text-sm font-bold"
+                >
+                  {COPY.busyRetry(retryIn)}
+                </button>
               </div>
             ) : error ? (
-              <p role="alert" className="rise mt-6 rounded-2xl border border-warm/30 bg-warm-soft px-4 py-3 text-sm font-medium text-warm">
+              <p role="alert" className="rise mt-6 border-l-4 border-pink bg-pink-tint px-4 py-3 text-sm font-medium text-text">
                 {error}
               </p>
             ) : null}
 
             {!loading && (
-              <div className="mt-10 flex flex-col gap-10">
+              <div className="mt-14 flex flex-col gap-14">
                 {!inviteMode && <HeroDiagram />}
+                {!inviteMode && <CommitLog />}
                 <RoomFeed rows={room.rows} count={room.count} fresh={room.fresh} onPick={pick} />
               </div>
             )}
           </>
         )}
       </main>
-      <footer className="mx-auto w-full max-w-[640px] px-5 pb-8 text-xs text-faint">
-        <div className="flex items-center gap-2 border-t border-line pt-5">
-          <Logo size={16} />
-          <span>{COPY.footer}</span>
+      <footer className="mx-auto w-full max-w-[680px] px-5 pb-8 font-mono text-[11px] text-faint">
+        <div className="border-t border-text pt-4">
+          <div className="flex items-center gap-2 text-muted">
+            <Logo size={14} />
+            <span>{COPY.footer}</span>
+          </div>
+          <div className="mt-1">{COPY.footerStack}</div>
         </div>
-        <div className="mt-1 pl-6 font-mono text-[11px]">{COPY.footerStack}</div>
       </footer>
     </div>
   );

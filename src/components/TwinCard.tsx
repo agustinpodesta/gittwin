@@ -4,17 +4,18 @@ import { forwardRef, useEffect, useId, useRef, useState } from "react";
 import type { DevProfile, Pairing, PairKind, RepoPick } from "@/lib/types";
 import { CATEGORY_EMOJI, CATEGORY_LABEL } from "@/lib/types";
 import { COPY } from "@/lib/copy";
+import Riso from "./Riso";
 
 const W = 405;
 const H = 720;
 
 const THEME: Record<PairKind, { c1: string; label: string }> = {
-  room: { c1: "#0f9f6e", label: COPY.roomLabel },
-  famous: { c1: "#d97706", label: COPY.famousLabel },
-  compare: { c1: "#0284c7", label: COPY.compareLabel },
-  nemesis: { c1: "#e11d48", label: COPY.nemesisLabel },
+  room: { c1: "#ff4fa3", label: COPY.roomLabel },
+  famous: { c1: "#ffc627", label: COPY.famousLabel },
+  compare: { c1: "#00a3a3", label: COPY.compareLabel },
+  nemesis: { c1: "#ff5a36", label: COPY.nemesisLabel },
 };
-const LANG_COLORS = ["#121418", "#7d828a", "#c9c6bd"];
+const LANG_COLORS = ["#2f4ad0", "#ff4fa3", "#c9c6bd"];
 
 function compact(n: number) {
   if (n < 1000) return String(n);
@@ -113,8 +114,8 @@ function Row({
         <span className="text-[9px] font-black tracking-[0.2em] text-ink/60">{icon} {label}</span>
         {match && (
           <span
-            className={`rounded-full font-black leading-none text-white ${hot ? "px-2.5 py-[3px] text-[11px]" : "px-2 py-[2px] text-[9px]"}`}
-            style={{ background: hot ? "#d97706" : c1 }}
+            className={`rounded-[3px] font-black leading-none text-ink ${hot ? "px-2.5 py-[3px] text-[11px]" : "px-2 py-[2px] text-[9px]"}`}
+            style={{ background: hot ? "#ffc627" : c1 }}
           >
             MATCH ✓
           </span>
@@ -173,17 +174,15 @@ const TwinCard = forwardRef<HTMLDivElement, Props>(function TwinCard({ me, pairi
       <div className="absolute left-0 top-0 origin-top-left" style={{ width: W, height: H, transform: `scale(${scale})` }}>
         <div
           ref={ref}
-          className="relative rounded-[28px] p-[3px]"
-          style={{ width: W, height: H, background: c1 }}
+          className="relative rounded-[8px] p-[3px]"
+          style={{ width: W, height: H, background: "#1b2140" }}
         >
-          <div className="relative flex h-full w-full flex-col overflow-hidden rounded-[24px] bg-paper p-3 font-sans text-ink [&>*]:shrink-0">
-            <div className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full opacity-[0.14] blur-3xl" style={{ background: c1 }} />
-            <div className="pointer-events-none absolute -bottom-20 -left-16 h-52 w-52 rounded-full opacity-[0.12] blur-3xl" style={{ background: "#fb923c" }} />
+          <div className="relative flex h-full w-full flex-col overflow-hidden rounded-[6px] bg-paper p-3 font-sans text-ink [&>*]:shrink-0">
 
             {/* 1. header ~20px */}
             <div className="relative flex h-5 items-center justify-between">
-              <span className="font-sans text-sm font-bold tracking-tight">Git<span style={{ color: c1 }}>Twin</span></span>
-              <span className="rounded-full px-2.5 py-0.5 text-[10px] font-black leading-[14px] tracking-widest text-white" style={{ background: grad }}>
+              <span className="font-sans text-sm font-extrabold tracking-[-0.04em]" style={{ fontStretch: "80%" }}>git<span style={{ color: "#2f4ad0" }}>twin</span></span>
+              <span className="rounded-full px-2.5 py-0.5 text-[10px] font-black leading-[14px] tracking-widest text-ink" style={{ background: grad }}>
                 {label}
               </span>
             </div>
@@ -206,8 +205,8 @@ const TwinCard = forwardRef<HTMLDivElement, Props>(function TwinCard({ me, pairi
 
             {/* 3. score + archetype ~76px */}
             <div className="relative mt-0.5 text-center">
-              <div className="font-serif text-[60px] font-medium leading-[60px] tracking-[-0.03em]" style={{ color: c1 }}>
-                {pairing.score}%
+              <div className="text-[64px] font-extrabold leading-[60px] tracking-[-0.05em]" style={{ fontStretch: "75%" }}>
+                <Riso b={c1} dx={4} dy={3}>{pairing.score}%</Riso>
               </div>
               <div className="mt-0.5 truncate font-sans text-[10px] font-bold uppercase leading-[13px] tracking-[0.22em]">
                 {word} · {pairing.archetype}
@@ -279,7 +278,7 @@ const TwinCard = forwardRef<HTMLDivElement, Props>(function TwinCard({ me, pairi
             {/* 12. stickers ~30px */}
             <div className="relative mt-auto flex items-end justify-between gap-2 pt-1">
               <Sticker text={me.vibe_persona} rot={-4} color={c1} />
-              <Sticker text={them.vibe_persona} rot={4} color="#c2410c" />
+              <Sticker text={them.vibe_persona} rot={4} color="#2f4ad0" />
             </div>
           </div>
         </div>

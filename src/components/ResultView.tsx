@@ -9,12 +9,12 @@ import TwinCard from "./TwinCard";
 
 // One quiet color per mode, used only as a dot and on the story card.
 const DOT: Record<PairKind, string> = {
-  room: "#10b981",
-  famous: "#f59e0b",
-  compare: "#0ea5e9",
-  nemesis: "#e11d48",
+  room: "#ff4fa3",
+  famous: "#ffc627",
+  compare: "#00a3a3",
+  nemesis: "#ff5a36",
 };
-const SECONDARY = "border border-line bg-surface px-4 py-3 text-sm font-semibold shadow-soft hover:border-line-2";
+const SECONDARY = "border-2 border-text px-4 py-3 text-sm font-bold hover:bg-blue-tint/50";
 
 export default function ResultView({ data, onReset }: { data: AnalyzeResponse; onReset: () => void }) {
   const [mode, setMode] = useState<PairKind>(data.compare ? "compare" : data.room_twin ? "room" : "famous");
@@ -83,47 +83,47 @@ export default function ResultView({ data, onReset }: { data: AnalyzeResponse; o
     <div className="mx-auto flex w-full max-w-[420px] flex-col items-stretch gap-4">
       <div className="rise flex items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={me.avatar_url ?? `https://github.com/${user}.png`} alt="" width={44} height={44} className="pop h-11 w-11 rounded-full border-2 border-surface bg-surface-2 shadow-soft" />
+        <img src={me.avatar_url ?? `https://github.com/${user}.png`} alt="" width={44} height={44} className="pop h-11 w-11 border-2 border-text bg-surface-2" />
         <div className="min-w-0">
-          <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-faint">Your GitHub twins</div>
-          <div className="truncate text-lg font-extrabold tracking-[-0.03em]">
-            @{user} <span className="font-serif text-base font-medium text-accent">{me.vibe_persona}</span>
+          <div className="font-mono text-[11px] text-muted">$ gittwin @{user}</div>
+          <div className="truncate text-[22px] font-extrabold leading-tight tracking-[-0.04em]" style={{ fontStretch: "80%" }}>
+            {me.vibe_persona}
           </div>
         </div>
       </div>
 
       {!data.room_twin && (
-        <p className="rounded-2xl border border-dashed border-line-2 px-3 py-2.5 text-center text-xs text-muted">{COPY.roomEmpty}</p>
+        <p className="border-l-4 border-pink bg-pink-tint px-3 py-2.5 text-xs text-text">{COPY.roomEmpty}</p>
       )}
-      <div role="tablist" className="rise flex w-full gap-1 rounded-2xl bg-surface-2 p-1" style={{ animationDelay: "60ms" }}>
+      <div role="tablist" className="rise flex w-full border-b-2 border-text" style={{ animationDelay: "60ms" }}>
         {tabs.map((t) => (
           <button
             key={t.kind}
             role="tab"
             aria-selected={kind === t.kind}
             onClick={() => setMode(t.kind)}
-            className={`press min-w-0 flex-1 truncate rounded-xl px-2 py-2 text-xs font-semibold sm:text-sm ${
-              kind === t.kind ? "bg-surface text-text shadow-soft" : "text-muted hover:text-text"
+            className={`press -mb-[2px] min-w-0 flex-1 truncate border-b-4 px-1 pb-2 pt-1 text-[13px] font-bold sm:text-sm ${
+              kind === t.kind ? "text-text" : "border-transparent text-faint hover:text-text"
             }`}
+            style={kind === t.kind ? { borderColor: DOT[t.kind] } : undefined}
           >
-            <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle" style={{ background: DOT[t.kind], opacity: kind === t.kind ? 1 : 0.5 }} />
             <span className="sm:hidden">{t.short}</span>
             <span className="hidden sm:inline">{t.label}</span>
           </button>
         ))}
       </div>
-      <p className="text-center text-sm text-muted">{explainer}</p>
+      <p className="text-sm text-muted">{explainer}</p>
       <div key={kind} className="sheet-up">
         <TwinCard ref={cardRef} me={me} pairing={pairing} rarity={data.rarity} />
       </div>
 
       {isTwin && (
-        <p className="text-center text-sm font-semibold text-accent-ink">{COPY.rarity(data.rarity.shared_outlier, data.rarity.pool_size)}</p>
+        <p className="font-mono text-[13px] font-bold text-blue">{COPY.rarity(data.rarity.shared_outlier, data.rarity.pool_size)}</p>
       )}
       {isTwin && pairing.shared_traits.length > 0 && (
-        <div className="flex w-full flex-wrap justify-center gap-1.5">
+        <div className="flex w-full flex-wrap gap-1.5">
           {pairing.shared_traits.map((t) => (
-            <span key={t} className="rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-semibold shadow-soft">
+            <span key={t} className="border border-text px-2 py-0.5 font-mono text-[11px]">
               {t}
             </span>
           ))}
@@ -134,10 +134,10 @@ export default function ResultView({ data, onReset }: { data: AnalyzeResponse; o
           href={pairing.gift.url}
           target="_blank"
           rel="noopener"
-          className="press block w-full rounded-2xl border border-line bg-surface px-4 py-3 shadow-soft hover:border-line-2"
+          className="press block w-full border-2 border-dashed border-text px-4 py-3 hover:bg-blue-tint/50"
         >
-          <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">{COPY.giftLabelFor(pairing.kind, pairing.profile.username)}</div>
-          <div className="mt-1 flex items-center gap-1.5 truncate font-mono text-sm font-semibold text-accent-ink">
+          <div className="font-mono text-[11px] text-muted">{COPY.giftLabelFor(pairing.kind, pairing.profile.username)}</div>
+          <div className="mt-1 flex items-center gap-1.5 truncate font-mono text-sm font-bold text-blue">
             {pairing.gift.owner}/{pairing.gift.repo} <ExternalLink size={12} className="shrink-0" />
           </div>
           {pairing.gift.description && <p className="mt-1 text-sm text-muted">{pairing.gift.description}</p>}
@@ -150,25 +150,25 @@ export default function ResultView({ data, onReset }: { data: AnalyzeResponse; o
 
       <button
         onClick={invite}
-        className="press flex w-full items-center justify-center gap-2 rounded-2xl bg-btn px-4 py-3.5 text-base font-semibold text-btn-ink shadow-lift"
+        className="ink-btn flex w-full items-center justify-center gap-2 px-4 py-3.5 text-base font-bold"
       >
         {copied === "invite" ? <Check size={18} /> : <Users size={18} />} {copied === "invite" ? COPY.inviteCopied : COPY.inviteCta}
       </button>
       <div className="grid w-full grid-cols-2 gap-2">
-        <button onClick={download} disabled={busy} className={`press flex items-center justify-center gap-2 rounded-2xl ${SECONDARY} disabled:opacity-60`}>
+        <button onClick={download} disabled={busy} className={`press flex items-center justify-center gap-2 ${SECONDARY} disabled:opacity-60`}>
           <Download size={16} /> {busy ? "Saving…" : "Save story"}
         </button>
-        <button onClick={copyLink} className={`press flex items-center justify-center gap-2 rounded-2xl ${SECONDARY}`}>
+        <button onClick={copyLink} className={`press flex items-center justify-center gap-2 ${SECONDARY}`}>
           {copied === "link" ? <Check size={16} /> : <Link2 size={16} />} {copied === "link" ? COPY.copied : "Copy link"}
         </button>
       </div>
-      <p className="-mt-1 text-center text-[11px] leading-snug text-faint">{COPY.shareNote}</p>
+      <p className="-mt-1 font-mono text-[11px] leading-snug text-faint">{COPY.shareNote}</p>
       {kind !== "nemesis" && (
         <a
           href={`https://github.com/${pairing.profile.username}`}
           target="_blank"
           rel="noopener"
-          className={`press flex w-full items-center justify-center gap-2 rounded-2xl ${SECONDARY}`}
+          className={`press flex w-full items-center justify-center gap-2 ${SECONDARY}`}
         >
           <UserPlus size={16} /> Follow @{pairing.profile.username}
         </a>

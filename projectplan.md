@@ -20,3 +20,5 @@
 
 - [x] Demo prep: test matches cleared from the live ticker; 34/36 famous profiles with commit-based data
 - [ ] Submit https://gittwin.vercel.app + repo on supabase.com/builderday/city/seoul (user does this manually)
+- [x] Redesign (Dec 15): humanapi-style paper/ink/one-accent, Fraunces italic accent, hero diagram, live room feed, light/dark; deployed
+- [ ] Optional: grow the famous pool (~150 devs incl. top Seoul devs) via scripts/seed.mjs

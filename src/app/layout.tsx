@@ -1,27 +1,40 @@
 import type { Metadata, Viewport } from "next";
-import { Space_Grotesk, Inter } from "next/font/google";
+import { Fraunces } from "next/font/google";
 import "./globals.css";
 import { PITCH } from "@/lib/copy";
 
-const display = Space_Grotesk({ subsets: ["latin"], variable: "--f-display", weight: ["500", "700"] });
-const body = Inter({ subsets: ["latin"], variable: "--f-body" });
+// One self-hosted accent face (italic only). Everything else uses the system stack: zero font downloads.
+const serif = Fraunces({ subsets: ["latin"], style: "italic", weight: ["500"], variable: "--f-serif", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "GitTwin — find the developer who codes like you",
+  title: "GitTwin · find the developer who codes like you",
   description: PITCH.oneLiner,
   openGraph: {
-    title: "GitTwin — find the developer who codes like you",
+    title: "GitTwin · find the developer who codes like you",
     description: PITCH.oneLiner,
     type: "website",
   },
 };
 
-export const viewport: Viewport = { themeColor: "#09090B", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f7f6f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0b0d" },
+  ],
+  width: "device-width",
+  initialScale: 1,
+};
+
+// Set the theme before first paint so there is no flash.
+const THEME_SCRIPT = `try{var t=localStorage.getItem('gt-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable}`}>
-      <body className="bg-bg font-body text-white antialiased overflow-x-hidden">{children}</body>
+    <html lang="en" className={serif.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body className="font-sans text-text antialiased overflow-x-hidden">{children}</body>
     </html>
   );
 }

@@ -2,12 +2,13 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import confetti from "canvas-confetti";
 import { COPY } from "@/lib/copy";
 import { analyzeGithub } from "@/lib/supabase";
 import { getMock } from "@/lib/mock";
 import type { AnalyzeResponse } from "@/lib/types";
-import LiveTicker from "@/components/LiveTicker";
+import TopBar, { Logo } from "@/components/TopBar";
+import HeroDiagram from "@/components/HeroDiagram";
+import RoomFeed, { useRoom } from "@/components/RoomFeed";
 import ResultView from "@/components/ResultView";
 
 const RANDOM = ["torvalds","gaearon","sindresorhus","antirez","levelsio","yyx990803","shadcn","rauchg","karpathy","leerob","t3dotgg","kentcdodds","wesbos","cassidoo","addyosmani","tj","mitchellh","geohot","ThePrimeagen","jessfraz","kelseyhightower","swyx","charliermarsh","Jarred-Sumner","pacocoursey","emilkowalski","Nutlope","hwchase17","simonw","steven-tey","dhh","mrdoob","sebmarkbage","tiangolo","ry","Rich-Harris"];
@@ -37,6 +38,11 @@ function Home() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
   const started = useRef<string | null>(null);
+  const room = useRoom();
+  const [picks, setPicks] = useState<string[]>([]);
+  useEffect(() => {
+    setPicks([...RANDOM].sort(() => Math.random() - 0.5).slice(0, 4));
+  }, []);
 
   useEffect(() => {
     if (!loading) return;
@@ -63,18 +69,20 @@ function Home() {
       setResult(null);
       setLine(0);
       setLoading(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
       try {
         const res = opts.mock ? getMock(friend || null) : await analyzeGithub(u, friend || undefined);
         setResult(res);
         if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          const confetti = (await import("canvas-confetti")).default;
           const first = res.compare ?? res.room_twin ?? res.famous_twin;
           if (first.same_outlier) {
-            const colors = ["#FDE047", "#F472B6", "#8B5CF6", "#1DB954"];
+            const colors = ["#10b981", "#f59e0b", "#121418", "#fb923c"];
             confetti({ particleCount: 220, spread: 110, origin: { y: 0.4 }, colors });
             setTimeout(() => confetti({ particleCount: 120, angle: 60, spread: 70, origin: { x: 0, y: 0.6 }, colors }), 250);
             setTimeout(() => confetti({ particleCount: 120, angle: 120, spread: 70, origin: { x: 1, y: 0.6 }, colors }), 250);
           } else {
-            confetti({ particleCount: 120, spread: 80, origin: { y: 0.4 }, colors: ["#1DB954", "#8B5CF6", "#F43F5E"] });
+            confetti({ particleCount: 120, spread: 80, origin: { y: 0.4 }, colors: ["#10b981", "#f59e0b", "#121418"] });
           }
         }
         if (!opts.mock) {
@@ -118,52 +126,49 @@ function Home() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <LiveTicker onPick={pick} />
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center px-4 py-10 sm:py-16">
+    <div className="flex min-h-dvh flex-col">
+      <TopBar onHome={reset} />
+      <main className="mx-auto flex w-full max-w-[640px] flex-1 flex-col px-5 pb-16 pt-10 sm:pt-14">
         {result ? (
           <ResultView key={`${result.profile.username}|${result.compare?.profile.username ?? ""}`} data={result} onReset={reset} />
         ) : (
           <>
             {inviteMode ? (
-              <div className="flex flex-col items-center">
+              <div className="rise">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={`https://github.com/${vs}.png?size=96`}
+                  src={`https://github.com/${vs}.png?size=128`}
                   alt={vs!}
-                  width={96}
-                  height={96}
-                  className="h-24 w-24 rounded-3xl border-2 border-lime bg-zinc-800 object-cover shadow-[0_0_30px_rgba(29,185,84,0.4)]"
+                  width={72}
+                  height={72}
+                  className="pop h-[72px] w-[72px] rounded-full border-4 border-surface bg-surface-2 object-cover shadow-lift"
                 />
-                <h1 className="mt-5 max-w-xl bg-gradient-to-r from-lime via-purple to-coral bg-clip-text text-center font-display text-3xl font-bold leading-[1.05] tracking-tighter text-transparent sm:text-5xl">
-                  {COPY.inviteBanner(vs!)}
+                <h1 className="mt-5 text-[clamp(34px,7vw,52px)] font-extrabold leading-[0.98] tracking-[-0.045em]">
+                  <span className="font-serif font-medium text-accent">@{vs}</span> wants to know how alike you two code.
                 </h1>
+                <p className="mt-4 text-[17px] leading-relaxed text-muted">Type your GitHub username. You&apos;ll see your score side by side.</p>
               </div>
             ) : (
-              <>
-                <h1 className="bg-gradient-to-r from-lime via-purple to-coral bg-clip-text text-center font-display text-5xl font-bold leading-[0.95] tracking-tighter text-transparent sm:text-7xl">
-                  {COPY.headline}
+              <div className="rise">
+                <h1 className="text-[clamp(44px,9vw,68px)] font-extrabold leading-[0.95] tracking-[-0.05em]">
+                  {COPY.headlineLead} <span className="font-serif font-medium tracking-[-0.02em] text-accent">{COPY.headlineAccent}</span>
                 </h1>
-                <p className="mt-5 max-w-xl text-center text-base text-white/70 sm:text-lg">{COPY.subhead}</p>
-              </>
+                <p className="mt-5 max-w-[520px] text-[17px] leading-relaxed text-muted">
+                  Spotify won&apos;t tell you who your Audio Twin is. GitTwin finds the developer who builds{" "}
+                  <b className="font-semibold text-text">exactly like you</b>, and shows you who they are.
+                </p>
+              </div>
             )}
 
-            <ol className="mt-6 grid w-full max-w-xl gap-1.5 text-xs text-white/60 sm:grid-cols-3 sm:gap-3">
-              {COPY.howItWorks.map((s, i) => (
-                <li key={s} className="flex items-start gap-2">
-                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/15 text-[10px] font-bold text-white">{i + 1}</span>
-                  <span>{s}</span>
-                </li>
-              ))}
-            </ol>
-
             <form
-              className="mt-8 flex w-full max-w-xl flex-col gap-3 sm:flex-row"
+              className="rise mt-7 flex w-full items-center gap-2 rounded-2xl border border-line bg-surface p-1.5 pl-4 shadow-soft transition focus-within:border-accent focus-within:shadow-lift"
+              style={{ animationDelay: "80ms" }}
               onSubmit={(e) => {
                 e.preventDefault();
                 submit();
               }}
             >
+              <span className="hidden font-mono text-sm text-faint sm:inline">github.com/</span>
               <input
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
@@ -172,41 +177,79 @@ function Home() {
                 autoCorrect="off"
                 spellCheck={false}
                 aria-label={COPY.inputPlaceholder}
-                className="min-w-0 flex-1 rounded-full border border-white/20 bg-white/5 px-5 py-3.5 text-base outline-none placeholder:text-white/40 focus:border-lime"
+                className="min-w-0 flex-1 bg-transparent py-2.5 font-mono text-base outline-none placeholder:text-faint sm:-ml-1.5"
               />
               <button
                 type="submit"
                 disabled={loading || !clean(value)}
-                className="rounded-full bg-lime px-6 py-3.5 font-display text-base font-bold text-black transition hover:brightness-110 disabled:opacity-50"
+                className="press shrink-0 rounded-xl bg-btn px-4 py-2.5 text-sm font-semibold text-btn-ink disabled:opacity-40 sm:px-5"
               >
-                {inviteMode ? COPY.inviteSubmit(vs!) : COPY.ctaPrimary}
+                {loading ? (
+                  "Matching…"
+                ) : inviteMode ? (
+                  <>
+                    <span className="sm:hidden">Compare</span>
+                    <span className="hidden sm:inline">{COPY.inviteSubmit(vs!)}</span>
+                  </>
+                ) : (
+                  COPY.ctaPrimary
+                )}
               </button>
             </form>
-            {!inviteMode && (
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => pick(RANDOM[Math.floor(Math.random() * RANDOM.length)])}
-              className="mt-3 rounded-full border border-white/20 px-5 py-2.5 text-sm font-semibold hover:bg-white/10 disabled:opacity-50"
-            >
-              {COPY.ctaRandom}
-            </button>
+
+            {!inviteMode && picks.length > 0 && (
+              <div className="rise mt-3 flex flex-wrap items-center gap-1.5" style={{ animationDelay: "140ms" }}>
+                <span className="mr-1 text-xs text-faint">{COPY.ctaRandom}:</span>
+                {picks.map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => pick(u)}
+                    className="press flex items-center gap-1.5 rounded-full border border-line bg-surface py-1 pl-1 pr-2.5 text-xs font-semibold hover:border-line-2 disabled:opacity-50"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`https://github.com/${u}.png?size=40`} alt="" width={20} height={20} className="h-5 w-5 rounded-full bg-surface-2" />
+                    {u}
+                  </button>
+                ))}
+              </div>
             )}
 
             {loading && (
-              <p role="status" className="mt-8 animate-pulse text-center font-display text-lg text-lime">
-                {COPY.loading[line]}
-              </p>
+              <div role="status" className="rise mt-6 rounded-2xl border border-line bg-surface p-4 shadow-soft">
+                <div className="flex items-center gap-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`https://github.com/${clean(value)}.png?size=80`} alt="" width={40} height={40} className="h-10 w-10 rounded-full bg-surface-2" />
+                  <div className="min-w-0 flex-1">
+                    <div key={line} className="rise truncate text-sm font-semibold">{COPY.loading[line]}</div>
+                    <div className="skel mt-2 h-2 w-2/3 rounded-full" />
+                  </div>
+                </div>
+              </div>
             )}
             {error && (
-              <p role="alert" className="mt-8 max-w-md rounded-xl border border-coral/40 bg-coral/10 px-4 py-3 text-center text-sm text-coral">
+              <p role="alert" className="rise mt-6 rounded-2xl border border-warm/30 bg-warm-soft px-4 py-3 text-sm font-medium text-warm">
                 {error}
               </p>
+            )}
+
+            {!loading && (
+              <div className="mt-10 flex flex-col gap-10">
+                {!inviteMode && <HeroDiagram />}
+                <RoomFeed rows={room.rows} count={room.count} fresh={room.fresh} onPick={pick} />
+              </div>
             )}
           </>
         )}
       </main>
-      <footer className="px-4 py-6 text-center text-[11px] text-white/40">{COPY.footer}</footer>
+      <footer className="mx-auto w-full max-w-[640px] px-5 pb-8 text-xs text-faint">
+        <div className="flex items-center gap-2 border-t border-line pt-5">
+          <Logo size={16} />
+          <span>{COPY.footer}</span>
+        </div>
+        <div className="mt-1 pl-6 font-mono text-[11px]">{COPY.footerStack}</div>
+      </footer>
     </div>
   );
 }

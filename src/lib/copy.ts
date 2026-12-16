@@ -41,15 +41,16 @@ export const COPY = {
   roomExplainer: "Of everyone who has tried GitTwin, the developer who builds most like you.",
   famousExplainer: "The famous builder whose GitHub looks most like yours.",
   compareExplainer: "How your GitHub DNA lines up with your friend's.",
-  roomEmpty: "Not enough devs like you have tried GitTwin yet. Share your link: your community twin could be the next one.",
+  roomEmpty: "No one who has tried GitTwin builds close enough to you yet (we only call 80%+ a twin). Share your link: your community twin could be next.",
   // Blend-style invite: the link carries YOUR username; the friend must enter theirs to see the score.
   inviteCta: "Compare with a friend",
   inviteCopied: "Invite link copied! Send it to a friend.",
   inviteBanner: (inviter: string) => `@${inviter} wants to know how alike you two code.`,
   inviteSubmit: (inviter: string) => `Compare with @${inviter}`,
   giftLabel: "🎁 A GIFT FROM YOUR TWIN",
-  giftLabelFor: (kind: string, username: string) =>
-    kind === "compare" ? `🎁 A GIFT FROM @${username.toUpperCase()}` : "🎁 A GIFT FROM YOUR TWIN",
+  // starred = someone else's project your twin starred; built = your twin's own repo
+  giftLabelFor: (source: "starred" | "built", username: string) =>
+    source === "starred" ? `⭐ FROM @${username.toUpperCase()}'S STARS` : `🛠 BUILT BY @${username.toUpperCase()}`,
   rhythmLabel: "CODING RHYTHM",
   downloadStory: "Download story (9:16)",
   coreLabel: "CORE REPO",

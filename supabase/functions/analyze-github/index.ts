@@ -53,6 +53,7 @@ const TAXONOMY: { key: string; label: string; persona: string; subs: Sub[] }[] =
     { label: "Database Internals", kw: ["database", "db", "sql", "redis", "postgres", "sqlite", "kv", "key-value", "storage"] },
   ] },
   { key: "data_ml", label: "Data & ML", persona: "Data Wrangler", subs: [
+    { label: "Language Learning", kw: ["korean", "japanese", "chinese", "spanish", "hangul", "kanji", "dictionary", "dictionaries", "vocabulary", "flashcards", "lessons", "linguistics", "folktales", "subtitles", "subtitle", "translation", "translate", "duolingo"] },
     { label: "Data Pipelines", kw: ["pipeline", "etl", "airflow", "spark", "data", "scraper", "scraping", "crawler"] },
     { label: "Computer Vision", kw: ["vision", "image", "images", "opencv", "yolo", "detection", "segmentation", "camera", "ocr"] },
     { label: "Quant/Finance", kw: ["trading", "finance", "stock", "stocks", "quant", "backtest", "portfolio", "market"] },
@@ -74,6 +75,8 @@ const TAXONOMY: { key: string; label: string; persona: string; subs: Sub[] }[] =
     { label: "Generative Art", kw: ["generative", "art", "p5", "p5.js", "processing", "creative", "fractal", "pixel", "ascii", "canvas"] },
     { label: "Hardware/IoT", kw: ["arduino", "raspberry", "iot", "esp32", "hardware", "firmware", "keyboard", "robot", "drone", "embedded"] },
     { label: "Bots", kw: ["bot", "bots", "discord", "telegram", "slack", "twitter"] },
+    { label: "Science & Simulation", kw: ["physics", "simulation", "simulator", "simulations", "gravity", "orbit", "orbits", "astronomy", "planets", "climate", "weather", "pollution", "earthquake", "earthquakes", "disaster", "disasters", "globe", "earth", "particles", "chemistry", "biology", "three-body", "n-body", "air quality", "scientific"] },
+    { label: "Camera & Gesture", kw: ["camera", "photo", "photos", "webcam", "gesture", "gestures", "mediapipe", "hand tracking", "overlay", "nfc"] },
   ] },
   { key: "security_crypto", label: "Security & Crypto", persona: "Lockpicker", subs: [
     { label: "Auth/Cryptography", kw: ["auth", "oauth", "jwt", "crypto", "encryption", "password", "cryptography", "passkey", "sso"] },
@@ -463,7 +466,8 @@ async function starredSet(username: string): Promise<Set<string>> {
 }
 
 // who = how the card refers to the other person ("Your twin", "@friend")
-async function findGift(me: Profile, other: Profile, mine: Set<string>, who = "Your twin"): Promise<Gift | null> {
+async function findGift(me: Profile, other: Profile, mine: Set<string>): Promise<Gift | null> {
+  const who = `@${other.username}`;
   const headers = ghHeaders();
   const toGift = (r: GhRepo, source: Gift["source"], reason: string): Gift => ({
     owner: r.owner.login, repo: r.name, url: r.html_url, stars: r.stargazers_count ?? 0,
@@ -485,11 +489,12 @@ async function findGift(me: Profile, other: Profile, mine: Set<string>, who = "Y
       if (!best || s > best.s) best = { r, s, cat };
     }
     if (best) {
+      const by = `@${best.r.owner?.login ?? "someone"}`;
       const why = best.cat === wanted[0]
-        ? `${who} starred it, and it's right in your ${LABEL[best.cat]} side quest.`
+        ? `Made by ${by}, starred by ${who}. Fits your ${LABEL[best.cat]} side quest.`
         : best.cat === wanted[1]
-        ? `${who} starred it, and it's squarely in your ${LABEL[best.cat]} wheelhouse.`
-        : `One of ${who === "Your twin" ? "your twin's" : who + "'s"} recent stars, and you haven't found it yet.`;
+        ? `Made by ${by}, starred by ${who}. Right in your ${LABEL[best.cat]} wheelhouse.`
+        : `Made by ${by}. One of ${who}'s recent stars you haven't found yet.`;
       return toGift(best.r, "starred", why);
     }
     // no usable stars: gift one of their own repos instead
@@ -497,7 +502,7 @@ async function findGift(me: Profile, other: Profile, mine: Set<string>, who = "Y
     const path = repoName.includes("/") ? repoName : `${other.username}/${repoName}`;
     const rr = await gh(`https://api.github.com/repos/${path}`);
     if (!rr.ok) return null;
-    return toGift(await rr.json(), "built", `Built by ${who === "Your twin" ? "your twin" : who}. ${other.outlier_repo.name === repoName ? other.outlier_repo.reason : other.core_repo.reason}`);
+    return toGift(await rr.json(), "built", `Built by ${who}. ${other.outlier_repo.name === repoName ? other.outlier_repo.reason : other.core_repo.reason}`);
   } catch {
     return null;
   }
@@ -510,6 +515,7 @@ const jaccard = (a: string[], b: string[]) => {
   return inter / (new Set([...A, ...B]).size || 1);
 };
 // One curve for every score so a twin and a friend-compare read on the same scale.
+const ROOM_MIN = 80;
 const toScore = (x: number) => Math.round(99 * Math.sqrt(clamp(x)));
 const rerank = (me: Profile, c: Profile, cos: number) =>
   0.65 * cos + (c.outlier_repo?.category === me.outlier_repo.category ? 0.25 : 0) + 0.10 * jaccard(me.subcategories, c.subcategories);
@@ -646,7 +652,10 @@ Deno.serve(async (req) => {
     const { data: r, error: rpcErr } = await db.rpc("find_dev_twins", { target_username: username });
     if (rpcErr) throw rpcErr;
     const famous = bestOf(me, r.famous);
-    const room = bestOf(me, r.room);
+    // Only call someone your community twin if they are genuinely close. A tiny pool's
+    // "best of 4" is not a twin.
+    const roomBest = bestOf(me, r.room);
+    const room = roomBest && toScore(roomBest.rr) >= ROOM_MIN ? roomBest : null;
     if (!famous) return json({ error: "The famous pool is empty, run the seed script" }, 503);
 
     let compareRaw: { c: Profile; rr: number } | null = null;
@@ -661,7 +670,7 @@ Deno.serve(async (req) => {
     const [roomGift, famousGift, compareGift] = await Promise.all([
       room ? findGift(me, room.c, mine) : null,
       findGift(me, famous.c, mine),
-      compareRaw ? findGift(me, compareRaw.c, mine, `@${compareRaw.c.username}`) : null,
+      compareRaw ? findGift(me, compareRaw.c, mine) : null,
     ]);
 
     const pairs: Record<string, ReturnType<typeof basePairing>> = {

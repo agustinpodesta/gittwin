@@ -248,7 +248,7 @@ const TwinCard = forwardRef<HTMLDivElement, Props>(function TwinCard({ me, pairi
             {/* 10. gift or contrasts ~52px */}
             {pairing.gift ? (
               <div className="relative mt-2 rounded-xl border border-ink/10 bg-ink/[0.04] px-2.5 py-1.5">
-                <div className="text-[9px] font-black leading-[12px] tracking-[0.15em] text-ink/60">{COPY.giftLabelFor(pairing.kind, pairing.profile.username)}</div>
+                <div className="text-[9px] font-black leading-[12px] tracking-[0.15em] text-ink/60">{COPY.giftLabelFor(pairing.gift.source, pairing.profile.username)}</div>
                 <div className="truncate font-mono text-[11px] font-bold leading-[14px]" style={{ color: c1 }}>
                   {pairing.gift.owner}/{pairing.gift.repo}
                 </div>

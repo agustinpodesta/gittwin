@@ -9,6 +9,8 @@ const SEEDS = [
   "torvalds", "gaearon", "sindresorhus", "antirez", "levelsio", "yyx990803", "shadcn", "rauchg", "karpathy", "leerob", "t3dotgg", "kentcdodds", "wesbos", "cassidoo", "addyosmani", "tj", "mitchellh", "geohot", "ThePrimeagen", "jessfraz", "kelseyhightower", "swyx", "charliermarsh", "Jarred-Sumner", "pacocoursey", "emilkowalski", "Nutlope", "hwchase17", "simonw", "steven-tey", "dhh", "mrdoob", "sebmarkbage", "tiangolo", "ry", "Rich-Harris",
   // global pool (Dec 15): web, systems, AI/ML, games, mobile, security, crypto, devtools; Korea, Japan, China, India, Europe, LatAm, Africa
   "acdlite", "adamwathan", "afc163", "ahastudio", "ajeetdsouza", "akien-mga", "akitaonrails", "andrewrk", "antfu", "atinux", "AUTOMATIC1111", "azu", "bartlomieju", "Beomi", "brendandburns", "brendangregg", "BurntSushi", "bvaughn", "calebporzio", "carlospolop", "chrismccord", "code-yeongyu", "colinhacks", "comfyanonymous", "dai-shi", "dandavison", "danielmiessler", "danielroe", "defunkt", "developit", "devongovett", "devxoul", "diego3g", "drcmda", "dtolnay", "evanw", "fabpot", "fasterthanlime", "fchollet", "felangel", "feross", "filipedeschamps", "floooh", "folke", "freekmurze", "gakonst", "gentilkiwi", "getify", "ggerganov", "gkjohnson", "gndx", "graykode", "gvanrossum", "hahwul", "hiteshchoudhary", "honnibal", "ines", "ireade", "isaacs", "jakevdp", "JakeWharton", "jaredpalmer", "jart", "jbeda", "jeresig", "jerryjliu", "jesseduffield", "jlongster", "jojoldu", "jonhoo", "josevalim", "julien-c", "junegunn", "junhoyeo", "jxnl", "karalabe", "kdy1", "kennethreitz", "kentonv", "kunal-kushwaha", "Kyubyong", "lidge-jun", "lllyasviel", "lucacasonato", "lucidrains", "lukeed", "marvinhagemeister", "matklad", "mattn", "matz", "midudev", "minimaxir", "minirang", "mitsuhiko", "mjackson", "mojombo", "Mugen87", "mxcl", "mxstbr", "ndb796", "nicklockwood", "nunomaduro", "ocornut", "onevcat", "outsideris", "paulirish", "pi0", "posva", "raon0211", "raysan5", "reduz", "rickiepark", "ring04h", "robpike", "rrousselGit", "rsc", "ruanyf", "rwightman", "ryanflorence", "s0md3v", "samchon", "samuelcolvin", "sayakpaul", "serranoarevalo", "sharkdp", "shykes", "sophiebits", "sorrycc", "soumith", "spf13", "steveklabnik", "swisskyrepo", "sxzz", "taylorotwell", "tenderlove", "thockin", "thomwolf", "tjdevries", "TkDodo", "Torantulino", "transitive-bullshit", "transmissions11", "trustin", "twostraws", "uhyo", "unicodeveloper", "utilForever", "vbuterin", "vjeux", "wesm", "willmcgugan", "wycats", "xenova", "Yeachan-Heo", "yoheinakajima", "yunjey", "yusukebe", "zenorocha", "ZeroCho", "zkat", "zzsza",
+  // Dec 23: people known for a subject, not a stack. Climate, maps, space, science, gardening, languages, art, music, teaching, accessibility
+  "cambecc", "mourner", "vasturiano", "rreusser", "mbostock", "Fil", "corradio", "jacobbieker", "peterdudfield", "tmcw", "bgstaal", "zz85", "wwwtyro", "amandaghassaei", "lettier", "hughsk", "mattdesl", "spite", "jasonwebb", "anvaka", "terkelg", "tholman", "cpietsch", "LingDong-", "charliegerard", "shiffman", "jwagner", "1j01", "ncase", "veltman", "allisonhorst", "hadley", "jashkenas", "inconvergent", "taniarascia", "MaxBittker", "scottaohara", "ericwbailey", "3b1b", "jvns", "patriciogonzalezvivo", "joelgrus", "jeffheaton", "wagenaartje", "danielbrendel", "MDeLuise", "Dan-in-CA", "kylecorry31", "eleanorlutz", "philsturgeon", "xspanger3770", "smousavi05", "chubin", "lmarzen", "tphakala", "geerlingguy", "kantord", "mengxi-ream", "marceloprates", "williamngan", "drewnoakes", "dr-mod", "AllThingsSmitty", "knadh",
 ];
 
 // Optional: `node --env-file=.env.local scripts/seed.mjs --refresh user1 user2` re-analyzes just those.
@@ -30,10 +32,13 @@ async function seedOne(u) {
   if (res.ok) { ok++; console.log(`✓ ${u}`); }
   else console.log(`✗ ${u}: ${res.status} ${body.error ?? ""}`);
 }
-// One at a time, ~2.5s apart: GitHub's commit search allows 30 requests/min, and the commit
-// signal (core repo + local coding hours) is the best part of each profile.
-for (const u of LIST) {
-  await seedOne(u);
-  await new Promise((r) => setTimeout(r, DELAY_MS));
-}
+// GitHub's commit search allows 30 requests/min and each profile needs one (it gives the core repo and
+// local coding hours). A profile takes ~6s to read, so 2 workers stay safely under the limit.
+const queue = [...LIST];
+await Promise.all(Array.from({ length: Number(process.env.SEED_WORKERS ?? 1) }, async () => {
+  for (let u; (u = queue.shift()); ) {
+    await seedOne(u);
+    await new Promise((r) => setTimeout(r, DELAY_MS));
+  }
+}));
 console.log(`\nSeeded ${ok}/${LIST.length}`);

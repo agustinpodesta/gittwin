@@ -20,16 +20,18 @@ Then download your 9:16 story card and post it.
 
 ## How it works (in one breath)
 
-Spotify's Audio Twin feels personal because it matches your top taste **and** your outlier. GitTwin does the same with code. It reads your top repos and your last 100 commits to find your **core repo** (where your commits actually go, org repos included, like Spotify's most-played song) and your **outlier repo** (the weird side project nothing else on your profile looks like). It also scores you across 12 domains: Frontend, Backend, AI Agents, Devtools, Systems, Data/ML, Mobile, Game Dev, Creative Coding, Security, OSS Maintainer and Hackathon Sprinter.
+GitTwin reads what you **care about**, not just your stack. It opens your bio, your profile page and up to ~10 projects (pinned, recent, popular): the description, the README and the dependencies. From that it works out your interests across 45 subjects, from *climate & the planet* to *growing food*, *learning languages* or *music*, and keeps the exact sentence each one came from. So "why you matched" is always a quote from you next to a quote from your twin.
 
-Postgres + `pgvector` pulls the closest profiles, then GitTwin re-ranks them so someone who shares your *outlier* wins. "You both anchor on AI Agents, with a shared detour into Creative Coding" is the moment we're after. The furthest profile is your nemesis.
+It also finds your **core repo** (where your commits actually go) and your **outlier repo** (the side project nothing else on your profile looks like), and scores you across 12 domains.
+
+Postgres + `pgvector` pulls the closest stacks, a second index pulls the people who share your interests, and GitTwin re-ranks both lists. Rare interests count more: sharing "growing food" says a lot, sharing "React" says little. The furthest profile is your nemesis.
 
 ## Supabase, used for real
 
 | Feature | What it does here |
 |---|---|
 | **Postgres + pgvector** | `dev_profiles.embedding vector(12)` holds the 12 domain scores, and the `find_dev_twins()` RPC uses cosine distance `<=>` for the 15 nearest candidates, the furthest profile (nemesis) and how rare your outlier is |
-| **Edge Functions** | `analyze-github` fetches GitHub, classifies repos by topics, description, name and language (rules-based, no AI keys), finds where your commits go, reads local coding hours from commit timezones, re-ranks for a shared outlier, picks a "gift" repo from your twin's stars, writes the pair copy and logs the match |
+| **Edge Functions** | `analyze-github` fetches GitHub, reads bios, READMEs and dependencies for interests (`interests.ts`), classifies repos by topics, description, name and language (rules-based, no AI keys), finds where your commits go, reads local coding hours from commit timezones, re-ranks by shared interests, picks repos from your twin's library, writes the pair copy and logs the match |
 | **Realtime** | `postgres_changes` on `feed` drives the live feed. It is private by default: you show up as "someone" until you share your card, and only famous builders are named. The full `matches` log is not publicly readable. |
 | **Storage** | The public `twin-cards` bucket stores every exported PNG card |
 

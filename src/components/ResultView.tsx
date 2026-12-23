@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Download, Link2, RotateCcw, Check, UserPlus, Users, ExternalLink } from "lucide-react";
+import { Download, Link2, RotateCcw, Check, UserPlus, Users, ExternalLink, Play } from "lucide-react";
 import { COPY } from "@/lib/copy";
 import { publishMatch, uploadCard } from "@/lib/supabase";
 import type { AnalyzeResponse, PairKind } from "@/lib/types";
@@ -16,7 +16,7 @@ const DOT: Record<PairKind, string> = {
 };
 const SECONDARY = "border-2 border-text px-4 py-3 text-sm font-bold hover:bg-blue-tint/50";
 
-export default function ResultView({ data, onReset }: { data: AnalyzeResponse; onReset: () => void }) {
+export default function ResultView({ data, onReset, onReplay }: { data: AnalyzeResponse; onReset: () => void; onReplay: () => void }) {
   const [mode, setMode] = useState<PairKind>(data.compare ? "compare" : data.room_twin ? "room" : "famous");
   const [copied, setCopied] = useState<null | "link" | "invite">(null);
   const [busy, setBusy] = useState(false);
@@ -25,7 +25,7 @@ export default function ResultView({ data, onReset }: { data: AnalyzeResponse; o
   const user = me.username;
 
   const tabs: { kind: PairKind; label: string; short: string }[] = [];
-  if (data.room_twin) tabs.push({ kind: "room", label: COPY.tabRoom, short: "Room" });
+  if (data.room_twin) tabs.push({ kind: "room", label: COPY.tabRoom, short: "Community" });
   tabs.push({ kind: "famous", label: COPY.tabFamous, short: "Famous" });
   if (data.compare) tabs.push({ kind: "compare", label: COPY.tabCompare(data.compare.profile.username), short: "Friend" });
   tabs.push({ kind: "nemesis", label: COPY.tabNemesis, short: "Nemesis" });
@@ -90,6 +90,9 @@ export default function ResultView({ data, onReset }: { data: AnalyzeResponse; o
             {me.vibe_persona}
           </div>
         </div>
+        <button onClick={onReplay} className="press ml-auto flex shrink-0 items-center gap-1.5 border-2 border-text px-2.5 py-1.5 text-xs font-bold hover:bg-blue-tint/50">
+          <Play size={12} /> {COPY.replay}
+        </button>
       </div>
 
       {!data.room_twin && (
@@ -129,24 +132,42 @@ export default function ResultView({ data, onReset }: { data: AnalyzeResponse; o
           ))}
         </div>
       )}
-      {pairing.gift && (
+      {pairing.reasons.length > 0 && (
+        <section className="w-full border-2 border-text px-4 py-2">
+          <h3 className="border-b border-rule pb-2 text-[17px] font-extrabold tracking-[-0.03em]">{COPY.whyTitle}</h3>
+          <ul>
+            {pairing.reasons.map((r) => (
+              <li key={r.title} className="border-b border-rule py-2.5 last:border-0">
+                <div className="text-sm font-bold">{r.title}</div>
+                {r.type !== "library" && [r.mine, r.theirs].map((s, i) => s && (
+                  <p key={i} className="mt-1 border-l-4 pl-2 text-[13px] leading-snug text-muted" style={{ borderColor: i ? "var(--pink)" : "var(--blue)" }}>
+                    “{s.quote}” <span className="font-mono text-[11px] text-faint">{i ? `@${pairing.profile.username}` : "you"}</span>
+                  </p>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {pairing.gifts.map((gift) => (
         <a
-          href={pairing.gift.url}
+          key={gift.url}
+          href={gift.url}
           target="_blank"
           rel="noopener"
           className="press block w-full border-2 border-dashed border-text px-4 py-3 hover:bg-blue-tint/50"
         >
-          <div className="font-mono text-[11px] text-muted">{COPY.giftLabelFor(pairing.gift.source, pairing.profile.username)}</div>
+          <div className="font-mono text-[11px] text-muted">{COPY.giftLabelFor(gift.source, pairing.profile.username)}</div>
           <div className="mt-1 flex items-center gap-1.5 truncate font-mono text-sm font-bold text-blue">
-            {pairing.gift.owner}/{pairing.gift.repo} <ExternalLink size={12} className="shrink-0" />
+            {gift.owner}/{gift.repo} <ExternalLink size={12} className="shrink-0" />
           </div>
-          {pairing.gift.description && <p className="mt-1 text-sm text-muted">{pairing.gift.description}</p>}
+          {gift.description && <p className="mt-1 text-sm text-muted">{gift.description}</p>}
           <p className="mt-1 text-xs text-faint">
-            ★ {pairing.gift.stars.toLocaleString()}
-            {pairing.gift.language ? ` · ${pairing.gift.language}` : ""} · {pairing.gift.reason}
+            ★ {gift.stars.toLocaleString()}
+            {gift.language ? ` · ${gift.language}` : ""} · {gift.reason}
           </p>
         </a>
-      )}
+      ))}
 
       <button
         onClick={invite}

@@ -11,6 +11,7 @@ import HeroDiagram, { CommitLog } from "@/components/HeroDiagram";
 import Riso from "@/components/Riso";
 import RoomFeed, { useRoom } from "@/components/RoomFeed";
 import ResultView from "@/components/ResultView";
+import TwinStory from "@/components/TwinStory";
 
 const RANDOM = ["torvalds","gaearon","sindresorhus","antirez","levelsio","yyx990803","shadcn","rauchg","karpathy","leerob","t3dotgg","kentcdodds","wesbos","cassidoo","addyosmani","tj","mitchellh","geohot","ThePrimeagen","jessfraz","kelseyhightower","swyx","charliermarsh","Jarred-Sumner","pacocoursey","emilkowalski","Nutlope","hwchase17","simonw","steven-tey","dhh","mrdoob","sebmarkbage","tiangolo","ry","Rich-Harris"];
 
@@ -37,23 +38,18 @@ function Home() {
   const params = useSearchParams();
   const [value, setValue] = useState("");
   const [loading, setLoading] = useState(false);
-  const [line, setLine] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
+  const [story, setStory] = useState<null | "live" | "replay">(null);
   const [retryIn, setRetryIn] = useState(0);
   const lastRun = useRef<{ raw: string; vs: string | null } | null>(null);
   const started = useRef<string | null>(null);
+  const runId = useRef(0);
   const room = useRoom();
   const [picks, setPicks] = useState<string[]>([]);
   useEffect(() => {
     setPicks([...RANDOM].sort(() => Math.random() - 0.5).slice(0, 4));
   }, []);
-
-  useEffect(() => {
-    if (!loading) return;
-    const t = setInterval(() => setLine((l) => (l + 1) % COPY.loading.length), 1200);
-    return () => clearInterval(t);
-  }, [loading]);
 
   useEffect(() => {
     if (retryIn <= 0) return;
@@ -79,34 +75,26 @@ function Home() {
       lastRun.current = { raw: u, vs: friend || null };
       setError(null);
       setResult(null);
-      setLine(0);
       setLoading(true);
+      setStory("live");
+      const id = ++runId.current;
       window.scrollTo({ top: 0, behavior: "smooth" });
       try {
         const res = opts.mock ? getMock(friend || null) : await analyzeGithub(u, friend || undefined);
+        if (id !== runId.current) return; // cancelled, or a newer search took over
         setResult(res);
-        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          const confetti = (await import("canvas-confetti")).default;
-          const first = res.compare ?? res.room_twin ?? res.famous_twin;
-          if (first.same_outlier) {
-            const colors = ["#2f4ad0", "#ff4fa3", "#ffc627", "#1b2140"];
-            confetti({ particleCount: 220, spread: 110, origin: { y: 0.4 }, colors });
-            setTimeout(() => confetti({ particleCount: 120, angle: 60, spread: 70, origin: { x: 0, y: 0.6 }, colors }), 250);
-            setTimeout(() => confetti({ particleCount: 120, angle: 120, spread: 70, origin: { x: 1, y: 0.6 }, colors }), 250);
-          } else {
-            confetti({ particleCount: 120, spread: 80, origin: { y: 0.4 }, colors: ["#2f4ad0", "#ff4fa3", "#1b2140"] });
-          }
-        }
         if (!opts.mock) {
           const q = `/?u=${encodeURIComponent(res.profile.username)}${friend ? `&vs=${encodeURIComponent(friend)}` : ""}`;
           router.replace(q, { scroll: false });
         }
       } catch (e) {
+        if (id !== runId.current) return;
+        setStory(null);
         const f = friendly(e instanceof Error ? e.message : String(e));
         setError(f);
         if (f === BUSY) setRetryIn(20);
       } finally {
-        setLoading(false);
+        if (id === runId.current) setLoading(false);
       }
     },
     [router],
@@ -120,7 +108,14 @@ function Home() {
     }
   }, [isMock, uParam, vs, run]);
 
+  function cancel() {
+    runId.current++;
+    setLoading(false);
+    setStory(null);
+  }
+
   function reset() {
+    setStory(null);
     started.current = null;
     setResult(null);
     setError(null);
@@ -141,10 +136,11 @@ function Home() {
 
   return (
     <div className="flex min-h-dvh flex-col">
+      {story && <TwinStory username={value} data={result} replay={story === "replay"} onDone={() => setStory(null)} onCancel={cancel} />}
       <TopBar onHome={reset} count={room.count} />
       <main className="mx-auto flex w-full max-w-[680px] flex-1 flex-col px-5 pb-16 pt-8 sm:pt-12">
         {result ? (
-          <ResultView key={`${result.profile.username}|${result.compare?.profile.username ?? ""}`} data={result} onReset={reset} />
+          <ResultView key={`${result.profile.username}|${result.compare?.profile.username ?? ""}`} data={result} onReset={reset} onReplay={() => setStory("replay")} />
         ) : (
           <>
             {inviteMode ? (
@@ -229,16 +225,6 @@ function Home() {
               </p>
             )}
 
-            {loading && (
-              <div role="status" className="rise mt-6 border-l-4 border-blue bg-paper-2/60 px-4 py-3 font-mono text-[13px]">
-                {COPY.loading.slice(0, line + 1).map((l, i) => (
-                  <div key={l} className={i === line ? "cursor text-text" : "text-faint"}>
-                    <span className="text-pink">›</span> {l}
-                    {i < line ? <span className="text-blue"> ok</span> : null}
-                  </div>
-                ))}
-              </div>
-            )}
             {error === BUSY ? (
               <div role="alert" className="rise mt-6 border-2 border-text p-4">
                 <div className="font-bold">{COPY.busyTitle}</div>

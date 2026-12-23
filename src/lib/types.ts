@@ -57,8 +57,21 @@ export type DevProfile = {
   vibe_persona: string; // e.g. "Midnight AI Tinkerer"
   roast_line: string;
   classified_by: "rules";
+  projects?: Project[]; // what they built, in their own words
   is_seed: boolean; // true = famous builder from the seed pool
   updated_at: string;
+};
+
+export type Project = { name: string; url: string; about: string; made_with: string[]; stars: number; themes: string[] };
+
+// Why you matched. Every reason points at something real on both profiles.
+export type Side = { quote: string; repo: string | null; source: string; word?: string } | null;
+export type Reason = {
+  type: "interest" | "library" | "starred" | "outlier" | "core" | "place" | "rhythm" | "year";
+  title: string; // "You're both into climate & the environment"
+  short: string; // "Climate"
+  mine: Side;
+  theirs: Side;
 };
 
 // "A gift from your twin": a repo they built or starred that you haven't.
@@ -88,6 +101,8 @@ export type Pairing = {
   outlier_line: string; // "You built a WebAudio synth; your twin built a Three.js shader playground"
   rhythm_line: string; // "Both push most between 11 PM – 2 AM"
   gift: Gift | null; // null for nemesis or when nothing fits
+  gifts: Gift[]; // up to 3, from your twin's library
+  reasons: Reason[]; // strongest first; empty for nemesis
   shared_traits: string[]; // 2-4 short strings
   icebreaker: string;
 };

@@ -1,4 +1,4 @@
-import type { AnalyzeResponse, DevProfile, Gift, Pairing } from "./types";
+import type { AnalyzeResponse, DevProfile, Gift, Pairing, Reason } from "./types";
 
 const base = {
   bio: null,
@@ -73,6 +73,11 @@ const minji: DevProfile = {
     reason: "Live-coded audio-reactive shaders, the only creative repo on the profile",
     category: "creative_coding",
   },
+  projects: [
+    { name: "minji-dev/shader-jam", url: "https://github.com/minji-dev/shader-jam", about: "Live-coded shaders that move with your music.", made_with: ["Tone.js"], stars: 1840, themes: ["music"] },
+    { name: "minji-dev/first-commit", url: "https://github.com/minji-dev/first-commit", about: "Workshop notes for first-time coders.", made_with: [], stars: 90, themes: ["teaching"] },
+  ],
+  bio: "I make computers sing. Seoul.",
   vibe_persona: "Agent Tinkerer by Night",
   roast_line: "Commits shaders at midnight.",
   is_seed: false,
@@ -181,7 +186,7 @@ const minjiGift: Gift = {
   stars: 1840,
   language: "TypeScript",
   description: "Live-coded audio-reactive shaders for the browser, with MIDI in.",
-  reason: "She built it; it plugs straight into your lofi-synth.",
+  reason: "Because you built lofi-synth.",
   source: "built",
 };
 
@@ -192,8 +197,27 @@ const shadcnGift: Gift = {
   stars: 84200,
   language: "TypeScript",
   description: "Beautifully designed components you can copy and paste into your apps.",
-  reason: "Starred by shadcn: great UI for your RAG demos.",
+  reason: "Because you built rag-kit.",
   source: "starred",
+};
+
+const mockReasons: Reason[] = [
+  {
+    type: "interest", title: "You're both into music & sound", short: "Music",
+    mine: { quote: "A WebAudio synth that plays lo-fi beats while you code.", repo: "alex-kim/lofi-synth", source: "about", word: "synth" },
+    theirs: { quote: "Live-coded shaders that move with your music.", repo: "minji-dev/shader-jam", source: "about", word: "music" },
+  },
+  {
+    type: "interest", title: "You're both into teaching others", short: "Teaching",
+    mine: { quote: "Building AI tools for teachers. Synth collector.", repo: null, source: "bio", word: "teachers" },
+    theirs: { quote: "Workshop notes for first-time coders.", repo: "minji-dev/first-commit", source: "about", word: "Workshop" },
+  },
+  { type: "library", title: "You both build with Tone.js", short: "Tone.js", mine: { quote: "lofi-synth", repo: "alex-kim/lofi-synth", source: "files" }, theirs: { quote: "shader-jam", repo: "minji-dev/shader-jam", source: "files" } },
+  { type: "place", title: "You're both in Seoul", short: "Seoul", mine: null, theirs: null },
+];
+const starGift: Gift = {
+  owner: "Tonejs", repo: "Tone.js", url: "https://github.com/Tonejs/Tone.js", stars: 13800, language: "TypeScript",
+  description: "A Web Audio framework for making interactive music in the browser.", reason: "Because you built lofi-synth.", source: "starred",
 };
 
 const roomTwin: Pairing = {
@@ -209,6 +233,8 @@ const roomTwin: Pairing = {
   outlier_line: "You built a WebAudio lo-fi synth; @minji-dev built live-coded audio-reactive shaders.",
   rhythm_line: "Both push most between 11 PM – 2 AM",
   gift: minjiGift,
+  gifts: [minjiGift, starGift],
+  reasons: mockReasons,
   shared_traits: ["Both in Seoul", "Both TypeScript + Python", "Both ship at midnight"],
   icebreaker: "Wanna jam on lofi-synth × shader-jam?",
 };
@@ -226,6 +252,8 @@ const famousTwin: Pairing = {
   outlier_line: "Your outlier is a lo-fi synth; theirs is a router demo. Different weirdness.",
   rhythm_line: "Both are night owls, around 12 AM – 3 AM",
   gift: shadcnGift,
+  gifts: [shadcnGift],
+  reasons: [{ type: "core", title: "Your main projects are both AI Agents", short: "AI Agents", mine: { quote: "pgvector-powered RAG starter", repo: "rag-kit", source: "about" }, theirs: { quote: "Copy-paste component library", repo: "ui", source: "about" } }],
   shared_traits: ["Both TypeScript-first", "Both love tiny, sharp tools"],
   icebreaker: "Ask them how they decide what to leave out.",
 };
@@ -243,6 +271,8 @@ const nemesis: Pairing = {
   outlier_line: "A WebAudio synth versus a tiny text editor. Neither would review the other.",
   rhythm_line: "You peak 11 PM – 2 AM; they peak 8 AM – 11 AM",
   gift: null,
+  gifts: [],
+  reasons: [],
   shared_traits: ["Core: AI Agents vs Systems & Infra", "TypeScript vs C", "Night vs Morning", "Seoul vs Portland"],
   icebreaker: "Ask them what they think of vibe coding.",
 };
@@ -262,6 +292,8 @@ export function getMock(vs?: string | null): AnalyzeResponse {
         outlier_line: "You built a WebAudio synth; they built generative canvas art.",
         rhythm_line: "You code at 11 PM – 2 AM; they code at 9 AM – 12 PM",
         gift: null,
+        gifts: [],
+        reasons: [{ type: "outlier", title: "Same kind of side project: Creative Coding", short: "Creative Coding", mine: { quote: "A WebAudio lo-fi beat generator", repo: "lofi-synth", source: "about" }, theirs: { quote: "Generative canvas art", repo: "pixel-rain", source: "about" } }],
         shared_traits: ["Both secretly make art", "Both TypeScript"],
         icebreaker: "Trade side projects over coffee.",
       }

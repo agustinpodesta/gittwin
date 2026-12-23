@@ -113,6 +113,25 @@ body {
 @keyframes live { 50% { opacity: 0.25; } }
 .live-dot { animation: live 1.6s ease-in-out infinite; }
 
+/* The staged reveal: full-screen paper */
+.story { background-color: var(--paper); height: 100dvh; }
+@keyframes drift { from { transform: translateX(0); } to { transform: translateX(-12%); } }
+.drift { animation: drift 24s linear infinite alternate; }
+
+.no-bar { scrollbar-width: none; }
+.no-bar::-webkit-scrollbar { display: none; }
+.slide-next { animation: slide-next 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.slide-back { animation: slide-back 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes slide-next { from { opacity: 0; transform: translateY(18dvh); } }
+@keyframes slide-back { from { opacity: 0; transform: translateY(-18dvh); } }
+@keyframes fade-in { from { opacity: 0; } }
+.backdrop { animation: fade-in 0.8s 0.2s ease-out both; }
+/* mystery mark turns over into the twin's photo */
+@keyframes flip-out { to { transform: scaleX(0); } }
+@keyframes flip-in { from { transform: scaleX(0); } }
+.flip-front { animation: flip-out 0.22s 2.4s ease-in both; }
+.flip-back { animation: flip-in 0.3s 2.62s cubic-bezier(0.2, 0.9, 0.3, 1.25) both; }
+
 /* Story card wave */
 @keyframes wave-flow { to { stroke-dashoffset: -48; } }
 .wave-flow { stroke-dasharray: 8 8; animation: wave-flow 1.2s linear infinite; }
@@ -125,6 +144,6 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
   .draw { stroke-dashoffset: 0; }
 }

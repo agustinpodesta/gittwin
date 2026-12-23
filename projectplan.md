@@ -22,3 +22,7 @@
 - [ ] Submit https://gittwin.vercel.app + repo on supabase.com/builderday/city/seoul (user does this manually)
 - [x] Redesign (Dec 15): humanapi-style paper/ink/one-accent, Fraunces italic accent, hero diagram, live room feed, light/dark; deployed
 - [x] Global launch prep (Dec 15): busy screen + stale-cache fallback, Community twin rename, private-by-default feed table, famous pool 36 -> 197 verified devs worldwide
+- [x] Interests (Dec 23): reads bio, profile README, repo descriptions, READMEs and dependencies; matches on rare shared interests; every reason shows a quote from both people
+- [x] Pool 197 -> 261: added people known for a subject (climate, maps, space, gardening, languages, art, accessibility)
+- [x] Staged reveal (Dec 23): spinning globe -> who they are -> how you're connected -> from their library -> score; swipe, wheel, keys, skip and replay
+- [x] Card shows the strongest reason with both quotes; "Save story" export verified at 1080x1920

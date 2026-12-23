@@ -2,8 +2,10 @@
 // Spotify's Audio Twin feels personal because it matches your top taste AND your outlier.
 // We do the same: core repo (where your commits go) + outlier repo (your odd side project),
 // 12 domain scores in pgvector, and a re-rank that rewards a shared outlier.
-// Rules-based on purpose: no AI keys, no rate limits, same answer every time during a live vote.
+// What people CARE about (interests.ts) weighs most: bio, READMEs, descriptions and dependencies,
+// each interest backed by a quote. Rules-based on purpose: no AI keys, no rate limits, same answer every time during a live vote.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { clip, type Counts, type Evidence, type Interest, interestMatch, isCommonLib, type Project, rarity, readPerson, type RepoDoc, THEME, themesOf, tidy } from "./interests.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -345,12 +347,65 @@ async function gh(url: string): Promise<Response> {
   return res;
 }
 
+// ---------- deep reading: bio, profile README, and up to ~10 projects in one GraphQL call ----------
+// (separate quota from REST; costs 1 point). Without a working token we fall back to raw README files.
+const REPO_FIELDS = `nameWithOwner description isFork stargazerCount
+  repositoryTopics(first:8){nodes{topic{name}}}
+  r1:object(expression:"HEAD:README.md"){...on Blob{text}} r2:object(expression:"HEAD:readme.md"){...on Blob{text}} r3:object(expression:"HEAD:README.rst"){...on Blob{text}}
+  pkg:object(expression:"HEAD:package.json"){...on Blob{text}} req:object(expression:"HEAD:requirements.txt"){...on Blob{text}}
+  tree:object(expression:"HEAD:"){...on Tree{entries{name}}}`;
+const own = (n: number, field: string) => `repositories(first:${n},isFork:false,privacy:PUBLIC,ownerAffiliations:OWNER,orderBy:{field:${field},direction:DESC}){nodes{...R}}`;
+const DEEP_QUERY = `query($l:String!){user(login:$l){
+  pinnedItems(first:6,types:REPOSITORY){nodes{...R}} recent:${own(4, "PUSHED_AT")} popular:${own(4, "STARGAZERS")}
+  me:repository(name:$l){readme:object(expression:"HEAD:README.md"){...on Blob{text}}}
+}} fragment R on Repository{${REPO_FIELDS}}`;
+
+async function deepRead(username: string): Promise<{ docs: RepoDoc[]; profileReadme: string } | null> {
+  if (!TOKEN || tokenRejected) return null;
+  try {
+    const res = await fetch("https://api.github.com/graphql", {
+      method: "POST", headers: { ...ghHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ query: DEEP_QUERY, variables: { l: username } }), signal: AbortSignal.timeout(9000),
+    });
+    if (!res.ok) { console.error("deep read", username, res.status); return null; }
+    const u = (await res.json()).data?.user; // a missing profile README comes back as a partial error: fine
+    if (!u) return null;
+    const docs = new Map<string, RepoDoc>();
+    for (const r of [...(u.pinnedItems?.nodes ?? []), ...(u.recent?.nodes ?? []), ...(u.popular?.nodes ?? [])]) {
+      if (!r?.nameWithOwner || r.isFork || docs.has(r.nameWithOwner) || r.nameWithOwner.toLowerCase() === `${username}/${username}`) continue;
+      docs.set(r.nameWithOwner, {
+        full: r.nameWithOwner, about: r.description ?? "", stars: r.stargazerCount ?? 0, deep: true,
+        // deno-lint-ignore no-explicit-any
+        topics: (r.repositoryTopics?.nodes ?? []).map((n: any) => n.topic.name),
+        readme: r.r1?.text ?? r.r2?.text ?? r.r3?.text ?? "", pkg: r.pkg?.text ?? "", req: r.req?.text ?? "",
+        // deno-lint-ignore no-explicit-any
+        files: (r.tree?.entries ?? []).map((e: any) => e.name),
+      });
+    }
+    return { docs: [...docs.values()], profileReadme: u.me?.readme?.text ?? "" };
+  } catch (e) {
+    console.error("deep read", username, String(e));
+    return null;
+  }
+}
+async function rawRead(full: string, c: CompactRepo): Promise<RepoDoc> {
+  const get = async (f: string) => {
+    try {
+      const r = await fetch(`https://raw.githubusercontent.com/${full}/HEAD/${f}`, { signal: AbortSignal.timeout(4000) });
+      return r.ok ? await r.text() : "";
+    } catch { return ""; }
+  };
+  const [readme, pkg] = await Promise.all([get("README.md"), get("package.json")]);
+  return { full, about: c.description, topics: c.topics, readme, pkg, req: "", files: [], stars: c.stars, deep: true };
+}
+
 async function buildProfile(username: string, isSeed: boolean) {
   const headers = ghHeaders();
-  const [uRes, rRes, commits] = await Promise.all([
+  const [uRes, rRes, commits, deep] = await Promise.all([
     gh(`https://api.github.com/users/${username}`),
     gh(`https://api.github.com/users/${username}/repos?per_page=100&sort=updated`),
     commitData(username, headers),
+    deepRead(username),
   ]);
   if (uRes.status === 404) throw new HttpError(404, `GitHub user @${username} not found`);
   if ([403, 429].includes(uRes.status) || [403, 429].includes(rRes.status))
@@ -400,6 +455,19 @@ async function buildProfile(username: string, isSeed: boolean) {
   const analysed = [...compact, ...extRepos.filter((x): x is CompactRepo => !!x)];
 
   const c = classify(analysed, { username, adj: rh.adj, totalStars: stars, commitTotal: commits.total });
+
+  // interests: read up to ~10 projects in depth, and the descriptions + topics of everything else
+  const fullName = (r: CompactRepo) => (r.name.includes("/") ? r.name : `${u.login}/${r.name}`);
+  const mineOnly = analysed.filter((r) => !r.fork);
+  const docs: RepoDoc[] = deep?.docs ?? await Promise.all(
+    [...mineOnly].sort((a, b) => b.pushed_at.localeCompare(a.pushed_at)).slice(0, 4).map((r) => rawRead(fullName(r), r)),
+  );
+  const have = new Set(docs.map((d) => d.full.toLowerCase()));
+  for (const r of mineOnly) {
+    if (!have.has(fullName(r).toLowerCase()))
+      docs.push({ full: fullName(r), about: r.description, topics: r.topics, readme: "", pkg: "", req: "", files: [], stars: r.stars, deep: false });
+  }
+  const reading = readPerson(u.bio ?? "", deep?.profileReadme ?? "", docs);
   const embedding = c.domain_scores.map((x) => +Math.max(0.02, x).toFixed(3)); // floor: no zero vectors
 
   return {
@@ -426,18 +494,25 @@ async function buildProfile(username: string, isSeed: boolean) {
     vibe_persona: c.vibe_persona,
     roast_line: c.roast_line,
     classified_by: "rules",
+    interests: reading.interests,
+    themes: reading.themes,
+    libs: reading.libs,
+    projects: reading.projects,
     embedding: JSON.stringify(embedding),
     is_seed: isSeed,
     updated_at: new Date().toISOString(),
   };
 }
 
+const INTERESTS_SINCE = new Date("2026-12-23T08:59:00Z");
 // Fetch-or-refresh. Keeps is_seed once true (a famous builder stays famous).
 // Profiles that missed the commit signal (GitHub search busy) are retried after 30 min instead of 6 h.
 async function ensureProfile(username: string, seedMode: boolean, force = false) {
   const { data: cached } = await db.from("dev_profiles").select("updated_at, is_seed, rhythm_tz").eq("username", username).maybeSingle();
   const ttl = cached?.rhythm_tz === "local" ? CACHE_MS : 30 * 60 * 1000;
-  if (!force && cached && Date.now() - new Date(cached.updated_at).getTime() < ttl && (!seedMode || cached.is_seed)) return;
+  // Profiles saved before we read interests are read again once.
+  const outdated = !!cached && new Date(cached.updated_at) < INTERESTS_SINCE;
+  if (!force && cached && !outdated && Date.now() - new Date(cached.updated_at).getTime() < ttl && (!seedMode || cached.is_seed)) return;
   let fresh;
   try {
     fresh = await buildProfile(username, seedMode || cached?.is_seed === true);
@@ -450,62 +525,66 @@ async function ensureProfile(username: string, seedMode: boolean, force = false)
   if (error) throw error;
 }
 
-// ---------- gift: a repo your twin built or starred that you haven't ----------
+// ---------- gifts: from your twin's library (what they starred or built, that you haven't) ----------
 type Gift = { owner: string; repo: string; url: string; stars: number; language: string | null; description: string | null; reason: string; source: "starred" | "built" };
 // deno-lint-ignore no-explicit-any
 type GhRepo = any;
 
-async function starredSet(username: string): Promise<Set<string>> {
+async function starred(username: string, n: number): Promise<GhRepo[]> {
   try {
-    const res = await gh(`https://api.github.com/users/${username}/starred?per_page=100`);
-    if (!res.ok) return new Set();
-    return new Set((await res.json()).map((r: GhRepo) => String(r.full_name).toLowerCase()));
+    const res = await gh(`https://api.github.com/users/${username}/starred?per_page=${n}`);
+    return res.ok ? await res.json() : [];
   } catch {
-    return new Set();
+    return [];
   }
 }
+const repoTail = (full: string) => full.split("/").pop()!;
 
-// who = how the card refers to the other person ("Your twin", "@friend")
-async function findGift(me: Profile, other: Profile, mine: Set<string>): Promise<Gift | null> {
-  const who = `@${other.username}`;
-  const headers = ghHeaders();
-  const toGift = (r: GhRepo, source: Gift["source"], reason: string): Gift => ({
-    owner: r.owner.login, repo: r.name, url: r.html_url, stars: r.stargazers_count ?? 0,
-    language: r.language ?? null, description: r.description ?? null, reason, source,
-  });
-  try {
-    const res = await gh(`https://api.github.com/users/${other.username}/starred?per_page=50`);
-    const starred: GhRepo[] = res.ok ? await res.json() : [];
-    const wanted = [me.outlier_repo.category, me.core_repo.category];
-    let best: { r: GhRepo; s: number; cat: string } | null = null;
-    for (const r of starred) {
-      const full = String(r.full_name).toLowerCase();
-      if (r.owner?.login?.toLowerCase() === me.username || mine.has(full) || r.archived || (r.stargazers_count ?? 0) < 20) continue;
-      const { cat } = classifyRepo({
-        name: r.name, description: (r.description ?? "").slice(0, 140), language: r.language,
-        topics: (r.topics ?? []).slice(0, 6), stars: r.stargazers_count, fork: false, pushed_at: "", commits: 0,
-      });
-      const s = (cat === wanted[0] ? 3 : cat === wanted[1] ? 2 : 0) + 0.4 * Math.log10((r.stargazers_count ?? 0) + 1);
-      if (!best || s > best.s) best = { r, s, cat };
-    }
-    if (best) {
-      const by = `@${best.r.owner?.login ?? "someone"}`;
-      const why = best.cat === wanted[0]
-        ? `Made by ${by}, starred by ${who}. Fits your ${LABEL[best.cat]} side quest.`
-        : best.cat === wanted[1]
-        ? `Made by ${by}, starred by ${who}. Right in your ${LABEL[best.cat]} wheelhouse.`
-        : `Made by ${by}. One of ${who}'s recent stars you haven't found yet.`;
-      return toGift(best.r, "starred", why);
-    }
-    // no usable stars: gift one of their own repos instead
-    const repoName = me.outlier_repo.category === other.outlier_repo.category ? other.outlier_repo.name : other.core_repo.name;
-    const path = repoName.includes("/") ? repoName : `${other.username}/${repoName}`;
-    const rr = await gh(`https://api.github.com/repos/${path}`);
-    if (!rr.ok) return null;
-    return toGift(await rr.json(), "built", `Built by ${who}. ${other.outlier_repo.name === repoName ? other.outlier_repo.reason : other.core_repo.reason}`);
-  } catch {
-    return null;
+// Up to 3 repos picked by what YOU care about, plus the repos you both already starred.
+async function twinLibrary(me: Profile, other: Profile, mine: GhRepo[], counts: Counts, pool: number): Promise<{ gifts: Gift[]; both: GhRepo[] }> {
+  const at = `@${other.username}`;
+  const mineSet = new Set(mine.map((r) => String(r.full_name).toLowerCase()));
+  const theirs = await starred(other.username, 60);
+  const both = theirs.filter((r) => mineSet.has(String(r.full_name).toLowerCase()) && !r.private).slice(0, 3);
+  const byKey = new Map((me.interests as Interest[] ?? []).map((i) => [i.key, i]));
+  // "because of your aera": the repo of yours behind that interest, if there is one
+  const because = (key: string) => {
+    const repo = byKey.get(key)?.evidence.find((e) => e.repo)?.repo;
+    return repo ? `Because you built ${repoTail(repo)}.` : `Because you're into ${THEME[key].label}.`;
+  };
+  const best = (keys: string[]) => keys.filter((k) => byKey.has(k))
+    .map((k) => ({ k, v: Math.min(byKey.get(k)!.weight, 4) ** 0.5 * rarity(k, counts, pool) })).sort((a, b) => b.v - a.v)[0];
+
+  const fromStars = theirs.filter((r) => {
+    const full = String(r.full_name).toLowerCase();
+    return !r.private && !r.archived && !mineSet.has(full) && ![me.username, other.username].includes(r.owner?.login?.toLowerCase()) && (r.stargazers_count ?? 0) >= 20;
+  }).map((r) => {
+    const top = best(themesOf(`${r.description ?? ""}`, r.topics ?? []));
+    return { r, top, s: (top?.v ?? 0) + 0.15 * Math.log10((r.stargazers_count ?? 0) + 1) };
+  }).sort((a, b) => b.s - a.s);
+  const gifts: Gift[] = [];
+  const seen = new Set<string>();
+  for (const { r, top } of fromStars) {
+    if (gifts.length >= 2) break;
+    if (!top && gifts.length) break; // a random recent star is a last resort
+    if (top && seen.has(top.k) && fromStars.length > 8) continue; // two different interests beat two of the same
+    if (top) seen.add(top.k);
+    gifts.push({
+      owner: r.owner.login, repo: r.name, url: r.html_url, stars: r.stargazers_count ?? 0, language: r.language ?? null,
+      description: r.description ? clip(tidy(r.description), 160) : null, source: "starred",
+      reason: top ? because(top.k) : `One of ${at}'s recent stars.`,
+    });
   }
+  // and one thing they made themselves
+  const made = (other.projects as Project[] ?? []).filter((p) => !mineSet.has(p.name.toLowerCase()))
+    .map((p) => ({ p, top: best(p.themes) })).sort((a, b) => (b.top?.v ?? 0) - (a.top?.v ?? 0) || b.p.stars - a.p.stars)[0];
+  if (made) {
+    gifts.splice(gifts.length && !made.top ? gifts.length : 0, 0, {
+      owner: made.p.name.split("/")[0], repo: repoTail(made.p.name), url: made.p.url, stars: made.p.stars, language: null,
+      description: made.p.about, source: "built", reason: made.top ? because(made.top.k) : `${at}'s own work.`,
+    });
+  }
+  return { gifts: gifts.slice(0, 3), both };
 }
 
 // ---------- matching ----------
@@ -517,15 +596,22 @@ const jaccard = (a: string[], b: string[]) => {
 // One curve for every score so a twin and a friend-compare read on the same scale.
 const ROOM_MIN = 80;
 const toScore = (x: number) => Math.round(99 * Math.sqrt(clamp(x)));
-const rerank = (me: Profile, c: Profile, cos: number) =>
-  0.65 * cos + (c.outlier_repo?.category === me.outlier_repo.category ? 0.25 : 0) + 0.10 * jaccard(me.subcategories, c.subcategories);
+type Pool = { counts: Counts; size: number };
+const sharedLibs = (a: Profile, b: Profile) => Object.keys(a.libs ?? {}).filter((l) => (b.libs ?? {})[l] && !isCommonLib(l));
+// What you care about weighs most, then what you build with and how.
+function rerank(me: Profile, c: Profile, cos: number, pool: Pool) {
+  const stack = 0.65 * cos + (c.outlier_repo?.category === me.outlier_repo.category ? 0.25 : 0) + 0.10 * jaccard(me.subcategories, c.subcategories);
+  if (!me.interests?.length) return stack; // nothing to read: fall back to the stack
+  const { sim } = interestMatch(me.interests, c.interests ?? [], pool.counts, pool.size);
+  return 0.60 * Math.sqrt(sim) + 0.34 * stack + 0.06 * Math.min(1, sharedLibs(me, c).length / 2);
+}
 const strip = (p: Profile) => {
-  const { dist: _d, outlier_category: _o, embedding: _e, ...rest } = p;
+  const { dist: _d, outlier_category: _o, embedding: _e, theme_overlap: _t, near_rank: _n, theme_rank: _r, ...rest } = p;
   return rest;
 };
-function bestOf(me: Profile, list: Profile[]) {
+function bestOf(me: Profile, list: Profile[], pool: Pool) {
   if (!list?.length) return null;
-  return list.map((c) => ({ c: strip(c), rr: rerank(me, c, 1 - Number(c.dist)) })).sort((a, b) => b.rr - a.rr)[0];
+  return list.map((c) => ({ c: strip(c), rr: rerank(me, c, 1 - Number(c.dist), pool) })).sort((a, b) => b.rr - a.rr)[0];
 }
 function cosine(a: number[], b: number[]) {
   let d = 0, na = 0, nb = 0;
@@ -537,7 +623,53 @@ const parseVec = (e: unknown): number[] => (typeof e === "string" ? JSON.parse(e
 type Kind = "room" | "famous" | "nemesis" | "compare";
 const L = (k: string) => LABEL[k] ?? k;
 
-function basePairing(kind: Kind, me: Profile, other: Profile, score: number, gift: Gift | null) {
+// ---------- why you matched: every reason points at something real on both profiles ----------
+type Side = { quote: string; repo: string | null; source: string; word?: string } | null;
+type Reason = { type: "interest" | "library" | "starred" | "outlier" | "core" | "place" | "rhythm" | "year"; title: string; short: string; mine: Side; theirs: Side };
+const EV_ORDER = ["about", "bio", "profile", "readme", "topics", "name", "mention"];
+
+function buildReasons(kind: Kind, me: Profile, other: Profile, pool: Pool, both: GhRepo[]): Reason[] {
+  if (kind === "nemesis") return [];
+  const at = `@${other.username}`;
+  const used = new Set<string>();
+  const evidence = (i: Interest): Side => {
+    // a quote that contains the word itself convinces; a repo tagged with it needs explaining
+    const says = (e: Evidence) => (e.quote.toLowerCase().includes(e.word.toLowerCase()) ? 0 : 10);
+    const sorted = [...i.evidence].sort((a: Evidence, b: Evidence) => says(a) + EV_ORDER.indexOf(a.source) - says(b) - EV_ORDER.indexOf(b.source));
+    const e = sorted.find((x) => !used.has(x.quote) && !x.quote.startsWith("#")) ?? sorted[0];
+    used.add(e.quote);
+    return { quote: e.quote, repo: e.repo, source: e.source, word: e.word };
+  };
+  const shared = interestMatch(me.interests ?? [], other.interests ?? [], pool.counts, pool.size).shared;
+  const subjects = shared.filter((s) => THEME[s.key].human);
+  // passions first; "you both use React" only fills in when there is little else
+  const out: Reason[] = (subjects.length >= 2 ? subjects : [...subjects, ...shared.filter((s) => !THEME[s.key].human)]).slice(0, 3)
+    .map((s) => ({ type: "interest", title: `You're both into ${THEME[s.key].label}`, short: THEME[s.key].short, mine: evidence(s.mine), theirs: evidence(s.theirs) }));
+  const repoSide = (r: Profile): Side => ({ quote: r.blurb || r.name, repo: r.name, source: "about" });
+  const real = (r: Profile) => !String(r.name).startsWith("(");
+  if (me.outlier_repo.category === other.outlier_repo.category && real(me.outlier_repo) && real(other.outlier_repo))
+    out.push({ type: "outlier", title: `Same kind of side project: ${L(me.outlier_repo.category)}`, short: L(me.outlier_repo.category), mine: repoSide(me.outlier_repo), theirs: repoSide(other.outlier_repo) });
+  for (const l of sharedLibs(me, other).slice(0, 2))
+    out.push({ type: "library", title: `You both build with ${l}`, short: l, mine: { quote: repoTail(me.libs[l][0]), repo: me.libs[l][0], source: "files" }, theirs: { quote: repoTail(other.libs[l][0]), repo: other.libs[l][0], source: "files" } });
+  if (both.length)
+    out.push({ type: "starred", title: `You both starred ${both.map((r) => r.name).join(", ")}`, short: both[0].name, mine: null, theirs: null });
+  if (me.core_repo.category === other.core_repo.category && real(me.core_repo) && real(other.core_repo))
+    out.push({ type: "core", title: `Your main projects are both ${L(me.core_repo.category)}`, short: L(me.core_repo.category), mine: repoSide(me.core_repo), theirs: repoSide(other.core_repo) });
+  const city = (p: Profile) => String(p.location ?? "").split(",")[0].trim();
+  if (city(me) && city(me).toLowerCase() === city(other).toLowerCase())
+    out.push({ type: "place", title: `You're both in ${city(other)}`, short: city(other), mine: null, theirs: null });
+  if (me.rhythm_tz === "local" && other.rhythm_tz === "local" && hourGap(me.peak_hour, other.peak_hour) <= 2)
+    out.push({ type: "rhythm", title: `You both code around ${fmtHour(me.peak_hour)}`, short: me.coding_chronotype, mine: null, theirs: null });
+  if (year(me.github_created_at) === year(other.github_created_at))
+    out.push({ type: "year", title: `You both joined GitHub in ${year(me.github_created_at)}`, short: `Class of ${year(me.github_created_at)}`, mine: null, theirs: null });
+  if (!out.length) out.push({ type: "core", title: `${L(me.core_repo.category)} meets ${L(other.core_repo.category)}`, short: L(other.core_repo.category), mine: repoSide(me.core_repo), theirs: { ...repoSide(other.core_repo)!, source: at } });
+  return out.slice(0, 6);
+}
+
+function basePairing(kind: Kind, me: Profile, other: Profile, score: number, pool: Pool, lib: { gifts: Gift[]; both: GhRepo[] }) {
+  const reasons = buildReasons(kind, me, other, pool, lib.both);
+  const into = reasons.filter((r) => r.type === "interest");
+  const gift = lib.gifts[0] ?? null;
   const same_core = me.core_repo.category === other.core_repo.category;
   const same_outlier = me.outlier_repo.category === other.outlier_repo.category;
   const shared_subcategories = (me.subcategories as string[]).filter((s) => other.subcategories.includes(s));
@@ -549,6 +681,9 @@ function basePairing(kind: Kind, me: Profile, other: Profile, score: number, gif
   if (kind === "nemesis") {
     headline = `${L(myCore)} vs ${L(theirCore)}. You'd disagree on everything.`;
     archetype = "Opposite Ends of the Stack";
+  } else if (into.length) {
+    headline = `You're both into ${into.slice(0, 2).map((r) => r.title.replace("You're both into ", "")).join(", and ")}`;
+    archetype = into.slice(0, 2).map((r) => r.short).join(" × ");
   } else if (same_core && same_outlier) {
     headline = `You both anchor on ${L(myCore)}, with a shared detour into ${L(myOut)}`;
     archetype = `${L(myCore)} × ${L(myOut)}`;
@@ -586,7 +721,9 @@ function basePairing(kind: Kind, me: Profile, other: Profile, score: number, gif
 
   const traits: string[] = [];
   if (kind !== "nemesis") {
-    shared_subcategories.slice(0, 2).forEach((s) => traits.push(`Both into ${s}`));
+    into.forEach((r) => traits.push(`Both into ${r.short.toLowerCase()}`));
+    reasons.filter((r) => r.type === "library" || r.type === "starred").slice(0, 2).forEach((r) => traits.push(r.title.replace("You both", "Both")));
+    if (!into.length) shared_subcategories.slice(0, 2).forEach((s) => traits.push(`Both into ${s}`));
     if (me.location && other.location && me.location.split(",")[0].trim().toLowerCase() === other.location.split(",")[0].trim().toLowerCase())
       traits.push(`Both in ${other.location.split(",")[0].trim()}`);
     if (gap <= 2) traits.push(`Same ${me.coding_chronotype} hours`);
@@ -616,7 +753,7 @@ function basePairing(kind: Kind, me: Profile, other: Profile, score: number, gif
 
   return {
     kind, profile: other, score, archetype, headline, same_core, same_outlier, shared_subcategories,
-    core_line, outlier_line, rhythm_line, gift, shared_traits: [...new Set(traits)].slice(0, 4), icebreaker,
+    core_line, outlier_line, rhythm_line, gift, gifts: lib.gifts, reasons, shared_traits: [...new Set(traits)].slice(0, 4), icebreaker,
   };
 }
 
@@ -641,7 +778,8 @@ Deno.serve(async (req) => {
     if (vs === username) return json({ error: "Compare with someone else 😄" }, 400);
 
     await Promise.all([ensureProfile(username, seedMode, seedMode && body.refresh === true), vs ? ensureProfile(vs, false) : null]);
-    if (seedMode) return json({ ok: true, username });
+    // Re-reads a stored profile without matching it (no new match, nothing on the feed).
+    if (seedMode || body.reread === true) return json({ ok: true, username });
 
     const names = vs ? [username, vs] : [username];
     const { data: rows, error: pErr } = await db.from("dev_profiles").select("*").in("username", names);
@@ -651,10 +789,11 @@ Deno.serve(async (req) => {
 
     const { data: r, error: rpcErr } = await db.rpc("find_dev_twins", { target_username: username });
     if (rpcErr) throw rpcErr;
-    const famous = bestOf(me, r.famous);
+    const pool: Pool = { counts: r.theme_counts ?? {}, size: Number(r.pool_size) };
+    const famous = bestOf(me, r.famous, pool);
     // Only call someone your community twin if they are genuinely close. A tiny pool's
     // "best of 4" is not a twin.
-    const roomBest = bestOf(me, r.room);
+    const roomBest = bestOf(me, r.room, pool);
     const room = roomBest && toScore(roomBest.rr) >= ROOM_MIN ? roomBest : null;
     if (!famous) return json({ error: "The famous pool is empty, run the seed script" }, 503);
 
@@ -662,23 +801,25 @@ Deno.serve(async (req) => {
     if (vs) {
       const vRow = rows!.find((x) => x.username === vs);
       const cos = cosine(parseVec(meRow.embedding), parseVec(vRow.embedding));
-      compareRaw = { c: strip(vRow), rr: rerank(me, vRow, cos) };
+      compareRaw = { c: strip(vRow), rr: rerank(me, vRow, cos, pool) };
     }
 
-    // gifts (twin-ish pairings only), fetched in parallel
-    const mine = await starredSet(username);
-    const [roomGift, famousGift, compareGift] = await Promise.all([
-      room ? findGift(me, room.c, mine) : null,
-      findGift(me, famous.c, mine),
-      compareRaw ? findGift(me, compareRaw.c, mine) : null,
-    ]);
+    // nemesis: far away in stack AND with the least in common
+    const far = ((r.far ?? [r.nemesis]) as Profile[]).map((c) => ({ c, sim: interestMatch(me.interests ?? [], c.interests ?? [], pool.counts, pool.size).sim }))
+      .sort((a, b) => a.sim - b.sim || Number(b.c.dist) - Number(a.c.dist))[0].c;
+
+    // each twin's library (stars + own projects), fetched in parallel
+    const mine = await starred(username, 100);
+    const none = { gifts: [], both: [] };
+    const lib = (c: Profile | undefined) => (c ? twinLibrary(me, c, mine, pool.counts, pool.size) : Promise.resolve(none));
+    const [roomLib, famousLib, compareLib] = await Promise.all([lib(room?.c), lib(famous.c), lib(compareRaw?.c)]);
 
     const pairs: Record<string, ReturnType<typeof basePairing>> = {
-      famous: basePairing("famous", me, famous.c, toScore(famous.rr), famousGift),
-      nemesis: basePairing("nemesis", me, strip(r.nemesis), toScore(Number(r.nemesis.dist)), null),
+      famous: basePairing("famous", me, famous.c, toScore(famous.rr), pool, famousLib),
+      nemesis: basePairing("nemesis", me, strip(far), toScore(Number(far.dist)), pool, none),
     };
-    if (room) pairs.room = basePairing("room", me, room.c, toScore(room.rr), roomGift);
-    if (compareRaw) pairs.compare = basePairing("compare", me, compareRaw.c, toScore(compareRaw.rr), compareGift);
+    if (room) pairs.room = basePairing("room", me, room.c, toScore(room.rr), pool, roomLib);
+    if (compareRaw) pairs.compare = basePairing("compare", me, compareRaw.c, toScore(compareRaw.rr), pool, compareLib);
 
     // log the headline match for the live ticker
     const main = pairs.compare ?? pairs.room ?? pairs.famous;

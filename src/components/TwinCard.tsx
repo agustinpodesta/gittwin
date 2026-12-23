@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, useEffect, useId, useRef, useState } from "react";
-import type { DevProfile, Pairing, PairKind, RepoPick } from "@/lib/types";
+import type { DevProfile, Pairing, PairKind, Reason, RepoPick } from "@/lib/types";
 import { CATEGORY_EMOJI, CATEGORY_LABEL } from "@/lib/types";
 import { COPY } from "@/lib/copy";
 import Riso from "./Riso";
@@ -142,6 +142,22 @@ function Row({
   );
 }
 
+// The strongest reason, in both people's own words.
+function WhyRow({ r, them, c1 }: { r: Reason; them: string; c1: string }) {
+  const side = (s: Reason["mine"], who: string, ink: string) => s && (
+    <div className="min-w-0 flex-1 border-l-[3px] pl-1.5" style={{ borderColor: ink }}>
+      <div className="line-clamp-3 text-[10px] font-semibold leading-[12.5px]">“{s.quote}”</div>
+      <div className="mt-px truncate font-mono text-[8.5px] leading-[11px] text-ink/60">{who} · {s.repo ? s.repo.split("/").pop() : "bio"}</div>
+    </div>
+  );
+  return (
+    <div className="border-2 border-ink px-2 py-1.5">
+      <div className="mb-1 truncate text-[11px] font-extrabold leading-[14px]">{r.title}</div>
+      <div className="flex gap-2">{side(r.mine, "you", "#2f4ad0")}{side(r.theirs, `@${them}`, c1)}</div>
+    </div>
+  );
+}
+
 type Props = { me: DevProfile; pairing: Pairing; rarity?: { shared_outlier: number; pool_size: number } };
 
 const TwinCard = forwardRef<HTMLDivElement, Props>(function TwinCard({ me, pairing }, ref) {
@@ -161,6 +177,7 @@ const TwinCard = forwardRef<HTMLDivElement, Props>(function TwinCard({ me, pairi
   }, []);
 
   const word = kind === "nemesis" ? "OPPOSITE" : kind === "compare" ? "MATCH" : "DEV TWIN";
+  const why = pairing.reasons.find((r) => r.type === "interest" && r.mine && r.theirs);
   const sharedCat = me.core_repo.category;
   const chips =
     pairing.shared_subcategories.length > 0
@@ -241,7 +258,8 @@ const TwinCard = forwardRef<HTMLDivElement, Props>(function TwinCard({ me, pairi
 
             {/* 8-9. rows ~88px each */}
             <div className="relative mt-2 space-y-1.5">
-              <Row icon="🎯" label={COPY.coreLabel} mine={me.core_repo} theirs={them.core_repo} line={pairing.core_line} match={pairing.same_core} grad={grad} c1={c1} />
+              {why ? <WhyRow r={why} them={them.username} c1={c1} /> :
+              <Row icon="🎯" label={COPY.coreLabel} mine={me.core_repo} theirs={them.core_repo} line={pairing.core_line} match={pairing.same_core} grad={grad} c1={c1} />}
               <Row icon="🃏" label={COPY.outlierLabel} mine={me.outlier_repo} theirs={them.outlier_repo} line={pairing.outlier_line} match={pairing.same_outlier} hot grad={grad} c1={c1} />
             </div>
 

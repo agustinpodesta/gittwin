@@ -58,7 +58,8 @@ export type DevProfile = {
   roast_line: string;
   classified_by: "rules";
   projects?: Project[]; // what they built, in their own words
-  is_seed: boolean; // true = famous builder from the seed pool
+  is_seed: boolean; // true = part of the starter set
+  joined?: boolean; // chose to be matched with others
   updated_at: string;
 };
 
@@ -86,7 +87,10 @@ export type Gift = {
   source: "starred" | "built";
 };
 
-export type PairKind = "room" | "famous" | "nemesis" | "compare";
+export type PairKind = "twin" | "nemesis" | "compare";
+
+// "Well-known" has to mean it.
+export const isWellKnown = (p: DevProfile) => p.followers >= 5000;
 
 export type Pairing = {
   kind: PairKind;
@@ -109,19 +113,18 @@ export type Pairing = {
 
 export type AnalyzeResponse = {
   profile: DevProfile;
-  room_twin: Pairing | null; // closest non-famous dev in the room; null if the room is empty
-  famous_twin: Pairing; // closest famous builder
+  twin: Pairing; // the closest person in the pool; people who joined come first when it is close
   nemesis: Pairing;
   compare: Pairing | null; // set when called with vs=<friend>
   rarity: { shared_outlier: number; pool_size: number }; // pool = everyone analyzed
   match_id: string | null;
 };
 
-// What the public live feed sees. Names are null unless the searcher shared (a) or the twin is famous (b).
+// What the public live feed sees. Names are null unless the searcher shared (a) or the twin is well-known (b).
 export type FeedRow = {
   id: string;
   match_id: string;
-  kind: "room" | "famous" | "compare";
+  kind: string; // twin | compare (older rows: room | famous)
   score: number;
   a_name: string | null;
   b_name: string | null;

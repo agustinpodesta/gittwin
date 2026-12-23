@@ -4,7 +4,7 @@ import type { AnalyzeResponse } from "./types";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
-export const supabase = createClient(url, anon);
+export const supabase = createClient(url, anon, { auth: { flowType: "pkce" } });
 
 // vs = a friend's username: also returns `compare` (Spotify Blend-style 1v1).
 export async function analyzeGithub(username: string, vs?: string): Promise<AnalyzeResponse> {
@@ -33,11 +33,38 @@ export function publishMatch(matchId: string | null) {
   void supabase.functions.invoke("analyze-github", { body: { publish: matchId } }).catch(() => {});
 }
 
-export async function uploadCard(png: Blob, username: string, matchId: string | null) {
-  const path = `${username}-${matchId ?? "x"}-${Date.now().toString(36)}.png`;
-  const { error } = await supabase.storage
-    .from("twin-cards")
-    .upload(path, png, { contentType: "image/png", upsert: false });
-  if (error) throw error;
-  return supabase.storage.from("twin-cards").getPublicUrl(path).data.publicUrl;
+// ---------- joining ----------
+export type Member = { username: string; joined: boolean };
+const INTENT = "gittwin-intent";
+
+// The join card only appears once GitHub sign-in is switched on in Supabase.
+let available: Promise<boolean> | null = null;
+export function joinAvailable() {
+  available ??= fetch(`${url}/auth/v1/settings`, { headers: { apikey: anon } })
+    .then((r) => r.json())
+    .then((s) => s?.external?.github === true)
+    .catch(() => false);
+  return available;
+}
+
+export async function signInWithGithub(intent: "join" | "leave") {
+  sessionStorage.setItem(INTENT, intent);
+  const { error } = await supabase.auth.signInWithOAuth({ provider: "github", options: { redirectTo: location.href.split("#")[0] } });
+  if (error) {
+    sessionStorage.removeItem(INTENT);
+    throw error;
+  }
+}
+/** What the person was about to do before GitHub sent them back. Read once. */
+export function takeIntent() {
+  const v = sessionStorage.getItem(INTENT);
+  sessionStorage.removeItem(INTENT);
+  return v;
+}
+export const hasIntent = () => typeof window !== "undefined" && sessionStorage.getItem(INTENT) !== null;
+
+export async function membership(action: "join" | "leave" | "me"): Promise<Member> {
+  const { data, error } = await supabase.functions.invoke<Member>("analyze-github", { body: { action } });
+  if (error || !data) throw error ?? new Error("No answer");
+  return data;
 }

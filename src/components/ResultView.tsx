@@ -3,21 +3,21 @@
 import { useRef, useState } from "react";
 import { Download, Link2, RotateCcw, Check, UserPlus, Users, ExternalLink, Play } from "lucide-react";
 import { COPY } from "@/lib/copy";
-import { publishMatch, uploadCard } from "@/lib/supabase";
-import type { AnalyzeResponse, PairKind } from "@/lib/types";
+import { publishMatch } from "@/lib/supabase";
+import { isWellKnown, type AnalyzeResponse, type PairKind } from "@/lib/types";
+import JoinCard from "./JoinCard";
 import TwinCard from "./TwinCard";
 
 // One quiet color per mode, used only as a dot and on the story card.
 const DOT: Record<PairKind, string> = {
-  room: "#ff4fa3",
-  famous: "#ffc627",
+  twin: "#ff4fa3",
   compare: "#00a3a3",
   nemesis: "#ff5a36",
 };
 const SECONDARY = "border-2 border-text px-4 py-3 text-sm font-bold hover:bg-blue-tint/50";
 
-export default function ResultView({ data, onReset, onReplay }: { data: AnalyzeResponse; onReset: () => void; onReplay: () => void }) {
-  const [mode, setMode] = useState<PairKind>(data.compare ? "compare" : data.room_twin ? "room" : "famous");
+export default function ResultView({ data, demo, onReset, onReplay }: { data: AnalyzeResponse; demo: boolean; onReset: () => void; onReplay: () => void }) {
+  const [mode, setMode] = useState<PairKind>(data.compare ? "compare" : "twin");
   const [copied, setCopied] = useState<null | "link" | "invite">(null);
   const [busy, setBusy] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -25,22 +25,18 @@ export default function ResultView({ data, onReset, onReplay }: { data: AnalyzeR
   const user = me.username;
 
   const tabs: { kind: PairKind; label: string; short: string }[] = [];
-  if (data.room_twin) tabs.push({ kind: "room", label: COPY.tabRoom, short: "Community" });
-  tabs.push({ kind: "famous", label: COPY.tabFamous, short: "Famous" });
+  tabs.push({ kind: "twin", label: COPY.tabTwin, short: COPY.tabTwin });
   if (data.compare) tabs.push({ kind: "compare", label: COPY.tabCompare(data.compare.profile.username), short: "Friend" });
   tabs.push({ kind: "nemesis", label: COPY.tabNemesis, short: "Nemesis" });
 
-  const pairing =
-    (mode === "room" ? data.room_twin : mode === "compare" ? data.compare : mode === "nemesis" ? data.nemesis : data.famous_twin) ??
-    data.famous_twin;
+  const pairing = (mode === "compare" ? data.compare : mode === "nemesis" ? data.nemesis : data.twin) ?? data.twin;
   const kind = pairing.kind;
   const explainer = {
-    room: COPY.roomExplainer,
-    famous: COPY.famousExplainer,
+    twin: COPY.twinExplainer,
     compare: COPY.compareExplainer,
     nemesis: COPY.nemesisExplainer,
   }[kind];
-  const isTwin = kind === "room" || kind === "famous";
+  const isTwin = kind === "twin";
 
   async function download() {
     if (!cardRef.current || busy) return;
@@ -53,10 +49,6 @@ export default function ResultView({ data, onReset, onReplay }: { data: AnalyzeR
       a.href = dataUrl;
       a.download = `gittwin-${user}-${kind}.png`;
       a.click();
-      fetch(dataUrl)
-        .then((r) => r.blob())
-        .then((blob) => uploadCard(blob, user, data.match_id))
-        .catch(() => {});
     } catch {
       /* ignore */
     } finally {
@@ -95,9 +87,6 @@ export default function ResultView({ data, onReset, onReplay }: { data: AnalyzeR
         </button>
       </div>
 
-      {!data.room_twin && (
-        <p className="border-l-4 border-pink bg-pink-tint px-3 py-2.5 text-xs text-text">{COPY.roomEmpty}</p>
-      )}
       <div role="tablist" className="rise flex w-full border-b-2 border-text" style={{ animationDelay: "60ms" }}>
         {tabs.map((t) => (
           <button
@@ -115,7 +104,14 @@ export default function ResultView({ data, onReset, onReplay }: { data: AnalyzeR
           </button>
         ))}
       </div>
-      <p className="text-sm text-muted">{explainer}</p>
+      <p className="text-sm text-muted">
+        {explainer}
+        {isTwin && (pairing.profile.joined || isWellKnown(pairing.profile)) && (
+          <span className="ml-2 inline-block border border-text px-1.5 font-mono text-[11px] font-bold text-text">
+            @{pairing.profile.username}: {pairing.profile.joined ? COPY.joinedBadge : COPY.wellKnown}
+          </span>
+        )}
+      </p>
       <div key={kind} className="sheet-up">
         <TwinCard ref={cardRef} me={me} pairing={pairing} rarity={data.rarity} />
       </div>
@@ -168,6 +164,8 @@ export default function ResultView({ data, onReset, onReplay }: { data: AnalyzeR
           </p>
         </a>
       ))}
+
+      <JoinCard place="result" demo={demo} />
 
       <button
         onClick={invite}

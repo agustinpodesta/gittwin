@@ -26,3 +26,8 @@
 - [x] Pool 197 -> 261: added people known for a subject (climate, maps, space, gardening, languages, art, accessibility)
 - [x] Staged reveal (Dec 23): spinning globe -> who they are -> how you're connected -> from their library -> score; swipe, wheel, keys, skip and replay
 - [x] Card shows the strongest reason with both quotes; "Save story" export verified at 1080x1920
+- [x] One "Your twin" instead of famous/community; "well-known" badge only at 5,000+ followers (built, tested locally)
+- [x] Join with GitHub, remove yourself, /privacy page, starter set locked with SEED_KEY (built; database part dry-run in a rolled-back transaction)
+- [ ] Put membership live: SEED_KEY secret, migration 20261223120000, Edge Function, site
+- [ ] Replace the wrong "swyx" account with "swyxio" in the starter set
+- [ ] Switch on GitHub sign-in in Supabase (user), then test join and remove with a real account

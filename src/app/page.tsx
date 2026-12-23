@@ -1,9 +1,10 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { COPY } from "@/lib/copy";
-import { analyzeGithub } from "@/lib/supabase";
+import { analyzeGithub, hasIntent } from "@/lib/supabase";
 import { getMock } from "@/lib/mock";
 import type { AnalyzeResponse } from "@/lib/types";
 import TopBar, { Logo } from "@/components/TopBar";
@@ -13,7 +14,7 @@ import RoomFeed, { useRoom } from "@/components/RoomFeed";
 import ResultView from "@/components/ResultView";
 import TwinStory from "@/components/TwinStory";
 
-const RANDOM = ["torvalds","gaearon","sindresorhus","antirez","levelsio","yyx990803","shadcn","rauchg","karpathy","leerob","t3dotgg","kentcdodds","wesbos","cassidoo","addyosmani","tj","mitchellh","geohot","ThePrimeagen","jessfraz","kelseyhightower","swyx","charliermarsh","Jarred-Sumner","pacocoursey","emilkowalski","Nutlope","hwchase17","simonw","steven-tey","dhh","mrdoob","sebmarkbage","tiangolo","ry","Rich-Harris"];
+const RANDOM = ["torvalds","gaearon","sindresorhus","antirez","levelsio","yyx990803","shadcn","rauchg","karpathy","leerob","t3dotgg","kentcdodds","wesbos","cassidoo","addyosmani","tj","mitchellh","geohot","ThePrimeagen","jessfraz","kelseyhightower","swyxio","charliermarsh","Jarred-Sumner","pacocoursey","emilkowalski","Nutlope","hwchase17","simonw","steven-tey","dhh","mrdoob","sebmarkbage","tiangolo","ry","Rich-Harris"];
 
 function clean(raw: string) {
   return raw
@@ -28,7 +29,7 @@ function friendly(msg: string) {
   const m = msg.toLowerCase();
   if (m.includes("not found")) return COPY.notFound;
   if (m.includes("busy") || m.includes("rate") || m.includes("non-2xx") || m.includes("fetch") || m.includes("failed to send")) return BUSY;
-  if (m.includes("doesn't look like") || m.includes("looks off") || m.includes("someone else")) return msg;
+  if (m.includes("asked not to be") || m.includes("doesn't look like") || m.includes("looks off") || m.includes("someone else")) return msg;
   return "Something went wrong. Please try again.";
 }
 const BUSY = "__busy__";
@@ -76,7 +77,7 @@ function Home() {
       setError(null);
       setResult(null);
       setLoading(true);
-      setStory("live");
+      if (!hasIntent()) setStory("live"); // back from GitHub sign-in: straight to the result
       const id = ++runId.current;
       window.scrollTo({ top: 0, behavior: "smooth" });
       try {
@@ -141,7 +142,7 @@ function Home() {
       <TopBar onHome={reset} count={room.count} />
       <main className="mx-auto flex w-full max-w-[680px] flex-1 flex-col px-5 pb-16 pt-8 sm:pt-12">
         {result ? (
-          <ResultView key={`${result.profile.username}|${result.compare?.profile.username ?? ""}`} data={result} onReset={reset} onReplay={() => setStory("replay")} />
+          <ResultView demo={isMock} key={`${result.profile.username}|${result.compare?.profile.username ?? ""}`} data={result} onReset={reset} onReplay={() => setStory("replay")} />
         ) : (
           <>
             {inviteMode ? (
@@ -261,7 +262,7 @@ function Home() {
             <Logo size={14} />
             <span>{COPY.footer}</span>
           </div>
-          <div className="mt-1">{COPY.footerStack}</div>
+          <div className="mt-1">{COPY.footerStack} · <Link href="/privacy" className="text-text underline underline-offset-2">{COPY.privacyLink}</Link></div>
         </div>
       </footer>
       </div>

@@ -594,7 +594,10 @@ const jaccard = (a: string[], b: string[]) => {
   return inter / (new Set([...A, ...B]).size || 1);
 };
 // One curve for every score so a twin and a friend-compare read on the same scale.
-const ROOM_MIN = 80;
+// Someone who joined wins over a slightly closer well-known developer: they are here to meet people.
+const JOINED_MIN = 70;
+const JOINED_BONUS = 6;
+const WELL_KNOWN = 5000; // followers
 const toScore = (x: number) => Math.round(99 * Math.sqrt(clamp(x)));
 type Pool = { counts: Counts; size: number };
 const sharedLibs = (a: Profile, b: Profile) => Object.keys(a.libs ?? {}).filter((l) => (b.libs ?? {})[l] && !isCommonLib(l));
@@ -606,8 +609,8 @@ function rerank(me: Profile, c: Profile, cos: number, pool: Pool) {
   return 0.60 * Math.sqrt(sim) + 0.34 * stack + 0.06 * Math.min(1, sharedLibs(me, c).length / 2);
 }
 const strip = (p: Profile) => {
-  const { dist: _d, outlier_category: _o, embedding: _e, theme_overlap: _t, near_rank: _n, theme_rank: _r, ...rest } = p;
-  return rest;
+  const { user_id: _u, terms_version: _tv, joined_at, dist: _d, outlier_category: _o, embedding: _e, theme_overlap: _t, near_rank: _n, theme_rank: _r, ...rest } = p;
+  return { ...rest, joined: !!joined_at };
 };
 function bestOf(me: Profile, list: Profile[], pool: Pool) {
   if (!list?.length) return null;
@@ -620,7 +623,7 @@ function cosine(a: number[], b: number[]) {
 }
 const parseVec = (e: unknown): number[] => (typeof e === "string" ? JSON.parse(e) : (e as number[]));
 
-type Kind = "room" | "famous" | "nemesis" | "compare";
+type Kind = "twin" | "nemesis" | "compare";
 const L = (k: string) => LABEL[k] ?? k;
 
 // ---------- why you matched: every reason points at something real on both profiles ----------
@@ -743,9 +746,9 @@ function basePairing(kind: Kind, me: Profile, other: Profile, score: number, poo
       `${at} would never build ${me.core_repo.name}. You'd never build ${other.core_repo.name}. Perfect.`,
       `${at} is the merge conflict you were warned about.`,
     ], seed)
-    : kind === "room"
-    ? `${at} is here today. Go ask them about ${other.outlier_repo.name}.`
-    : kind === "famous"
+    : kind === "twin" && other.joined
+    ? `${at} joined GitTwin too. Ask them about ${other.outlier_repo.name}.`
+    : kind === "twin"
     ? pick([`You and ${at} would approve each other's PRs without reading them.`, `Tag ${at}. Worst case, they star ${me.core_repo.name}.`], seed)
     : same_outlier
     ? `You two finally have proof you're the same kind of weird.`
@@ -755,6 +758,37 @@ function basePairing(kind: Kind, me: Profile, other: Profile, score: number, poo
     kind, profile: other, score, archetype, headline, same_core, same_outlier, shared_subcategories,
     core_line, outlier_line, rhythm_line, gift, gifts: lib.gifts, reasons, shared_traits: [...new Set(traits)].slice(0, 4), icebreaker,
   };
+}
+
+// ---------- membership ----------
+const TERMS = "2026-12-23";
+// Who is signed in, according to GitHub. Only the identity record counts: user_metadata can be edited by the user.
+async function signedIn(req: Request): Promise<{ id: string; username: string } | null> {
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (token.split(".").length !== 3) return null; // the publishable key, not a person
+  const { data, error } = await db.auth.getUser(token);
+  if (error || !data.user) return null;
+  const gh = data.user.identities?.find((i) => i.provider === "github");
+  const username = String(gh?.identity_data?.user_name ?? "").toLowerCase();
+  return USERNAME_RE.test(username) ? { id: data.user.id, username } : null;
+}
+async function membership(req: Request, action: string) {
+  const who = await signedIn(req);
+  if (!who) return json({ error: "Please sign in with GitHub first" }, 401);
+  if (action === "leave") {
+    const { error } = await db.rpc("leave_pool", { p_username: who.username, p_user: who.id });
+    if (error) throw error;
+    return json({ username: who.username, joined: false });
+  }
+  if (action === "join") {
+    await db.from("opt_outs").delete().eq("username", who.username);
+    await ensureProfile(who.username, false);
+    const { error } = await db.rpc("join_pool", { p_username: who.username, p_user: who.id, p_terms: TERMS });
+    if (error) throw error;
+    return json({ username: who.username, joined: true });
+  }
+  const { data } = await db.from("dev_profiles").select("joined_at").eq("username", who.username).maybeSingle();
+  return json({ username: who.username, joined: !!data?.joined_at });
 }
 
 // ---------- handler ----------
@@ -769,13 +803,21 @@ Deno.serve(async (req) => {
       if (m) await db.from("feed").update({ a_name: m.user_a }).eq("match_id", body.publish).is("a_name", null);
       return json({ ok: true });
     }
+    if (["join", "leave", "me"].includes(body.action)) return await membership(req, body.action);
     const norm = (x: unknown) => String(x ?? "").trim().replace(/^@/, "").toLowerCase();
     const username = norm(body.username);
     const vs = body.vs ? norm(body.vs) : null;
+    // Adding people to the starter set needs the key from .env.local
+    const seedKey = Deno.env.get("SEED_KEY");
+    const trusted = !!seedKey && req.headers.get("x-seed-key") === seedKey;
+    if ((body.seed_mode || body.reread) && !trusted) return json({ error: "Not allowed" }, 403);
     const seedMode = body.seed_mode === true;
     if (!USERNAME_RE.test(username)) return json({ error: "That doesn't look like a GitHub username" }, 400);
     if (vs && !USERNAME_RE.test(vs)) return json({ error: "That friend's username looks off" }, 400);
     if (vs === username) return json({ error: "Compare with someone else 😄" }, 400);
+
+    const { data: gone } = await db.from("opt_outs").select("username").in("username", vs ? [username, vs] : [username]);
+    if (gone?.length) return json({ error: `@${gone[0].username} asked not to be on GitTwin` }, 403);
 
     await Promise.all([ensureProfile(username, seedMode, seedMode && body.refresh === true), vs ? ensureProfile(vs, false) : null]);
     // Re-reads a stored profile without matching it (no new match, nothing on the feed).
@@ -790,12 +832,10 @@ Deno.serve(async (req) => {
     const { data: r, error: rpcErr } = await db.rpc("find_dev_twins", { target_username: username });
     if (rpcErr) throw rpcErr;
     const pool: Pool = { counts: r.theme_counts ?? {}, size: Number(r.pool_size) };
-    const famous = bestOf(me, r.famous, pool);
-    // Only call someone your community twin if they are genuinely close. A tiny pool's
-    // "best of 4" is not a twin.
-    const roomBest = bestOf(me, r.room, pool);
-    const room = roomBest && toScore(roomBest.rr) >= ROOM_MIN ? roomBest : null;
-    if (!famous) return json({ error: "The famous pool is empty, run the seed script" }, 503);
+    const known = bestOf(me, r.famous, pool);
+    const member = bestOf(me, r.room, pool);
+    const twin = member && toScore(member.rr) >= JOINED_MIN && toScore(member.rr) + JOINED_BONUS >= (known ? toScore(known.rr) : 0) ? member : known ?? member;
+    if (!twin) return json({ error: "The pool is empty, run the seed script" }, 503);
 
     let compareRaw: { c: Profile; rr: number } | null = null;
     if (vs) {
@@ -812,17 +852,16 @@ Deno.serve(async (req) => {
     const mine = await starred(username, 100);
     const none = { gifts: [], both: [] };
     const lib = (c: Profile | undefined) => (c ? twinLibrary(me, c, mine, pool.counts, pool.size) : Promise.resolve(none));
-    const [roomLib, famousLib, compareLib] = await Promise.all([lib(room?.c), lib(famous.c), lib(compareRaw?.c)]);
+    const [twinLib, compareLib] = await Promise.all([lib(twin.c), lib(compareRaw?.c)]);
 
-    const pairs: Record<string, ReturnType<typeof basePairing>> = {
-      famous: basePairing("famous", me, famous.c, toScore(famous.rr), pool, famousLib),
+    const pairs = {
+      twin: basePairing("twin", me, twin.c, toScore(twin.rr), pool, twinLib),
       nemesis: basePairing("nemesis", me, strip(far), toScore(Number(far.dist)), pool, none),
+      compare: compareRaw ? basePairing("compare", me, compareRaw.c, toScore(compareRaw.rr), pool, compareLib) : null,
     };
-    if (room) pairs.room = basePairing("room", me, room.c, toScore(room.rr), pool, roomLib);
-    if (compareRaw) pairs.compare = basePairing("compare", me, compareRaw.c, toScore(compareRaw.rr), pool, compareLib);
 
     // log the headline match for the live ticker
-    const main = pairs.compare ?? pairs.room ?? pairs.famous;
+    const main = pairs.compare ?? pairs.twin;
     const { data: m } = await db.from("matches").insert({
       user_a: username, user_b: main.profile.username, similarity_score: main.score, shared_traits: main.shared_traits,
     }).select("id").single();
@@ -832,16 +871,15 @@ Deno.serve(async (req) => {
         kind: main.kind,
         score: main.score,
         a_name: null,
-        b_name: main.profile.is_seed ? main.profile.username : null,
+        b_name: main.profile.is_seed && main.profile.followers >= WELL_KNOWN ? main.profile.username : null,
       });
     }
 
     return json({
       profile: me,
-      room_twin: pairs.room ?? null,
-      famous_twin: pairs.famous,
+      twin: pairs.twin,
       nemesis: pairs.nemesis,
-      compare: pairs.compare ?? null,
+      compare: pairs.compare,
       rarity: { shared_outlier: Number(r.shared_outlier), pool_size: Number(r.pool_size) },
       match_id: m?.id ?? null,
     });

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Star, X } from "lucide-react";
 import { COPY } from "@/lib/copy";
 import { kmApart, locate } from "@/lib/geo";
-import type { AnalyzeResponse, Gift, Pairing, Side } from "@/lib/types";
+import { isWellKnown, type AnalyzeResponse, type Gift, type Pairing, type Side } from "@/lib/types";
 import Globe, { type GlobeView } from "./Globe";
 import { Logo } from "./TopBar";
 import Riso from "./Riso";
@@ -16,7 +16,7 @@ const LAND_MS = 4600; // slow down, draw the line, let it sink in
 const S = COPY.story;
 const tail = (full: string) => full.split("/").pop()!;
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-export const mainPairing = (d: AnalyzeResponse): Pairing => d.compare ?? d.room_twin ?? d.famous_twin;
+export const mainPairing = (d: AnalyzeResponse): Pairing => d.compare ?? d.twin;
 
 type Slide = "search" | "who" | "why" | "library" | "score";
 type Props = { username: string; data: AnalyzeResponse | null; replay?: boolean; onDone: () => void; onCancel: () => void };
@@ -221,6 +221,7 @@ function Who({ pairing }: { pairing: Pairing }) {
         <a href={`https://github.com/${p.username}`} target="_blank" rel="noopener" className="inline-block max-w-full break-words border-2 border-text bg-paper px-3 py-1.5 text-[24px] font-extrabold leading-tight tracking-[-0.04em] hover:bg-pink-tint" style={NARROW}>
           {S.itsThem(p.username)}
         </a>
+        {(p.joined || isWellKnown(p)) && <p className="mx-auto mt-2 w-fit bg-paper px-2 font-mono text-xs font-bold">{p.joined ? COPY.joinedBadge : COPY.wellKnown}</p>}
       </div>}
     </div>
   );

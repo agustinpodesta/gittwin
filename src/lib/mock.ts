@@ -78,44 +78,10 @@ const minji: DevProfile = {
     { name: "minji-dev/first-commit", url: "https://github.com/minji-dev/first-commit", about: "Workshop notes for first-time coders.", made_with: [], stars: 90, themes: ["teaching"] },
   ],
   bio: "I make computers sing. Seoul.",
+  joined: true,
   vibe_persona: "Agent Tinkerer by Night",
   roast_line: "Commits shaders at midnight.",
   is_seed: false,
-};
-
-const shadcn: DevProfile = {
-  ...me,
-  username: "shadcn",
-  display_name: "shadcn",
-  avatar_url: "https://avatars.githubusercontent.com/u/124599?v=4",
-  location: "Dubai",
-  company: "@vercel",
-  github_created_at: "2016-02-20T00:00:00Z",
-  account_age_years: 9.1,
-  public_repos_count: 84,
-  followers: 28400,
-  total_stars: 96000,
-  top_languages: [
-    { lang: "TypeScript", pct: 78 },
-    { lang: "CSS", pct: 12 },
-    { lang: "Python", pct: 5 },
-  ],
-  rhythm_window: "12 AM – 3 AM",
-  rhythm_tz: "utc",
-  subcategories: ["RAG/pgvector", "Agent UIs", "Design systems"],
-  core_repo: {
-    name: "ui",
-    reason: "Copy-paste component library that defines their profile",
-    category: "ai_agents",
-  },
-  outlier_repo: {
-    name: "taxonomy",
-    reason: "An experimental app router demo, far from their usual UI kits",
-    category: "frontend_ui",
-  },
-  vibe_persona: "Component Whisperer",
-  roast_line: "Ships UI at 3 AM UTC.",
-  is_seed: true,
 };
 
 const linus: DevProfile = {
@@ -190,17 +156,6 @@ const minjiGift: Gift = {
   source: "built",
 };
 
-const shadcnGift: Gift = {
-  owner: "shadcn-ui",
-  repo: "ui",
-  url: "https://github.com/shadcn-ui/ui",
-  stars: 84200,
-  language: "TypeScript",
-  description: "Beautifully designed components you can copy and paste into your apps.",
-  reason: "Because you built rag-kit.",
-  source: "starred",
-};
-
 const mockReasons: Reason[] = [
   {
     type: "interest", title: "You're both into music & sound", short: "Music",
@@ -220,8 +175,8 @@ const starGift: Gift = {
   description: "A Web Audio framework for making interactive music in the browser.", reason: "Because you built lofi-synth.", source: "starred",
 };
 
-const roomTwin: Pairing = {
-  kind: "room",
+const twin: Pairing = {
+  kind: "twin",
   profile: minji,
   score: 94,
   archetype: "AI Agents × Creative Coding",
@@ -237,25 +192,6 @@ const roomTwin: Pairing = {
   reasons: mockReasons,
   shared_traits: ["Both in Seoul", "Both TypeScript + Python", "Both ship at midnight"],
   icebreaker: "Wanna jam on lofi-synth × shader-jam?",
-};
-
-const famousTwin: Pairing = {
-  kind: "famous",
-  profile: shadcn,
-  score: 81,
-  archetype: "Agent-Era UI Builders",
-  headline: "You both anchor on AI agents and obsess over how they feel to use",
-  same_core: true,
-  same_outlier: false,
-  shared_subcategories: ["RAG/pgvector", "Agent UIs"],
-  core_line: "rag-kit and ui both turn a hard primitive into something copy-pasteable.",
-  outlier_line: "Your outlier is a lo-fi synth; theirs is a router demo. Different weirdness.",
-  rhythm_line: "Both are night owls, around 12 AM – 3 AM",
-  gift: shadcnGift,
-  gifts: [shadcnGift],
-  reasons: [{ type: "core", title: "Your main projects are both AI Agents", short: "AI Agents", mine: { quote: "pgvector-powered RAG starter", repo: "rag-kit", source: "about" }, theirs: { quote: "Copy-paste component library", repo: "ui", source: "about" } }],
-  shared_traits: ["Both TypeScript-first", "Both love tiny, sharp tools"],
-  icebreaker: "Ask them how they decide what to leave out.",
 };
 
 const nemesis: Pairing = {
@@ -300,8 +236,7 @@ export function getMock(vs?: string | null): AnalyzeResponse {
     : null;
   return {
     profile: me,
-    room_twin: roomTwin,
-    famous_twin: famousTwin,
+    twin: twin,
     nemesis,
     compare,
     rarity: { shared_outlier: 2, pool_size: 140 },

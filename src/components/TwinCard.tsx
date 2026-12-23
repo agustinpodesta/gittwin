@@ -10,8 +10,7 @@ const W = 405;
 const H = 720;
 
 const THEME: Record<PairKind, { c1: string; label: string }> = {
-  room: { c1: "#ff4fa3", label: COPY.roomLabel },
-  famous: { c1: "#ffc627", label: COPY.famousLabel },
+  twin: { c1: "#ff4fa3", label: COPY.twinLabel },
   compare: { c1: "#00a3a3", label: COPY.compareLabel },
   nemesis: { c1: "#ff5a36", label: COPY.nemesisLabel },
 };

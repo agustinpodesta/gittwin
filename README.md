@@ -10,8 +10,7 @@ Type any GitHub username. No login. In about two seconds you meet:
 Then download your 9:16 story card and post it.
 
 **Three ways to match:**
-- 👯 **Community Twin**: of everyone who has tried GitTwin, the developer who builds most like you.
-- ⭐ **Famous Twin**: the well-known builder whose GitHub looks most like yours.
+- 👯 **Your Twin**: the developer most like you, out of everyone who joined plus a starter set of open source developers.
 - 🤝 **Compare with a friend**: send `gittwin…/?vs=you`. Your friend only sees the score after entering their own username (Spotify Blend-style).
 
 > Built in 90 minutes at **Supabase Builder Day Seoul**.
@@ -32,8 +31,9 @@ Postgres + `pgvector` pulls the closest stacks, a second index pulls the people 
 |---|---|
 | **Postgres + pgvector** | `dev_profiles.embedding vector(12)` holds the 12 domain scores, and the `find_dev_twins()` RPC uses cosine distance `<=>` for the 15 nearest candidates, the furthest profile (nemesis) and how rare your outlier is |
 | **Edge Functions** | `analyze-github` fetches GitHub, reads bios, READMEs and dependencies for interests (`interests.ts`), classifies repos by topics, description, name and language (rules-based, no AI keys), finds where your commits go, reads local coding hours from commit timezones, re-ranks by shared interests, picks repos from your twin's library, writes the pair copy and logs the match |
-| **Realtime** | `postgres_changes` on `feed` drives the live feed. It is private by default: you show up as "someone" until you share your card, and only famous builders are named. The full `matches` log is not publicly readable. |
-| **Storage** | The public `twin-cards` bucket stores every exported PNG card |
+| **Realtime** | `postgres_changes` on `feed` drives the live feed. It is private by default: you show up as "someone" until you share your card, and only well-known builders (5,000+ followers) are named. The full `matches` log is not publicly readable. |
+| **Auth** | Searching needs no login. To be *matched with*, you join with GitHub sign-in, which proves the profile is yours. You can remove yourself anytime (`/privacy`) |
+| **Cron** | `forget_lookups()` runs hourly and deletes searches of people who did not join after a day |
 
 No AI keys on purpose: no rate limits, no key errors, and the same answer every time during a live vote. Profiles are cached for 6 hours. When GitHub's own limits are hit (5,000 requests an hour, 30 commit searches a minute), returning users get their cached profile and new users see a short "very popular right now" screen with a retry timer instead of an error.
 
@@ -43,7 +43,7 @@ No AI keys on purpose: no rate limits, no key errors, and the same answer every 
 npm install
 cp .env.example .env.local          # fill in your Supabase URL + anon/publishable key
 npx supabase link --project-ref <ref>
-npx supabase db push                 # schema, RPC, RLS, realtime, storage bucket
+npx supabase db push                 # schema, RPC, RLS, realtime, cron
 npx supabase secrets set GITHUB_TOKEN=<a no-scope GitHub token>   # needed: 60 → 5,000 req/hr, commit search 10 → 30/min
 npx supabase functions deploy analyze-github
 node --env-file=.env.local scripts/seed.mjs   # seeds ~200 well-known builders from around the world
@@ -55,4 +55,4 @@ Add `?mock=1` to the URL to preview the result card without a backend. Share lin
 
 ## Stack
 
-Next.js 15 · TypeScript · Tailwind · Supabase (Postgres, pgvector, Edge Functions, Realtime, Storage) · html-to-image · Vercel
+Next.js 15 · TypeScript · Tailwind · Supabase (Postgres, pgvector, Edge Functions, Realtime, Auth) · html-to-image · Vercel

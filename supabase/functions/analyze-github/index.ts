@@ -504,7 +504,7 @@ async function buildProfile(username: string, isSeed: boolean) {
   };
 }
 
-const INTERESTS_SINCE = new Date("2026-12-23T08:59:00Z");
+const INTERESTS_SINCE = new Date("2026-12-23T09:09:00Z");
 // Fetch-or-refresh. Keeps is_seed once true (a famous builder stays famous).
 // Profiles that missed the commit signal (GitHub search busy) are retried after 30 min instead of 6 h.
 async function ensureProfile(username: string, seedMode: boolean, force = false) {

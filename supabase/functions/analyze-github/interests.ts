@@ -48,7 +48,7 @@ export const THEMES: Theme[] = [
   { key: "film", label: "video & film", short: "Video", human: true,
     kw: "video edit\\w+|filmmak\\w+|youtube channel|youtubers?|movies?|video player|motion graphics|stop motion|livestream\\w*|animated videos?", bio: "youtube|video|film" },
   { key: "anime", label: "anime & manga", short: "Anime", human: true, kw: "anime|manga|vtubers?|otaku|waifu" },
-  { key: "languages", label: "learning languages", short: "Languages", human: true,
+  { key: "languages", label: "human languages", short: "Languages", human: true,
     kw: "language learning|learn(?:ing)? (?:korean|japanese|chinese|mandarin|spanish|english|french|german|a language|languages)|korean (?:dictionary|lessons|grammar|vocabulary|language|folktales?|learners?|stories)|japanese (?:dictionary|lessons|grammar|vocabulary|learners?)|chinese (?:dictionary|characters|learners?)|vocabulary|flashcards?|anki|kanji|linguist\\w*|polyglot|pinyin|spaced repetition", bio: "languages" },
   { key: "teaching", label: "teaching others", short: "Teaching", human: true,
     kw: "tutorials?|teach(?:es|ing|er|ers)?|educators?|education(?:al)?|learn to code|beginners|students|workshops?|bootcamp|courses?|for kids|instructor", bio: "mentor|professor" },

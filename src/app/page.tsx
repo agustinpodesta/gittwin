@@ -135,8 +135,9 @@ function Home() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <>
       {story && <TwinStory username={value} data={result} replay={story === "replay"} onDone={() => setStory(null)} onCancel={cancel} />}
+      <div inert={!!story} className="flex min-h-dvh flex-col">
       <TopBar onHome={reset} count={room.count} />
       <main className="mx-auto flex w-full max-w-[680px] flex-1 flex-col px-5 pb-16 pt-8 sm:pt-12">
         {result ? (
@@ -263,7 +264,8 @@ function Home() {
           <div className="mt-1">{COPY.footerStack}</div>
         </div>
       </footer>
-    </div>
+      </div>
+    </>
   );
 }
 

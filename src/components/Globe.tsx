@@ -21,7 +21,7 @@ const vec = ([lat, lon]: Point) => {
 };
 const DOTS = Array.from({ length: LAND.length / 2 }, (_, i) => vec([LAND[i * 2], LAND[i * 2 + 1]]));
 
-export default function Globe({ view, me, twin }: { view: GlobeView; me: Point | null; twin: Point | null }) {
+export default function Globe({ view, me, twin, frozen = false }: { view: GlobeView; me: Point | null; twin: Point | null; frozen?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const cam = useRef<Cam>({ lon: 20, tilt: 14, r: 0, y: 0, reg: 0 });
   const lineFrom = useRef<number | null>(null);
@@ -30,7 +30,7 @@ export default function Globe({ view, me, twin }: { view: GlobeView; me: Point |
     const cv = ref.current;
     const g = cv?.getContext("2d");
     if (!cv || !g) return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = frozen || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const c = cam.current;
     const t0 = performance.now();
     const from = { ...c };
@@ -64,7 +64,7 @@ export default function Globe({ view, me, twin }: { view: GlobeView; me: Point |
     const draw = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = cv.clientWidth, h = cv.clientHeight, dpr = frozen ? 8 / 3 : Math.min(2, window.devicePixelRatio || 1);
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
         cv.width = Math.round(w * dpr);
         cv.height = Math.round(h * dpr);
@@ -146,7 +146,7 @@ export default function Globe({ view, me, twin }: { view: GlobeView; me: Point |
     const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); });
     ro.observe(cv);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
-  }, [view, me, twin]);
+  }, [view, me, twin, frozen]);
 
   return <canvas ref={ref} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />;
 }

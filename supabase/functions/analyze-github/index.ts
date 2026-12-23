@@ -4,6 +4,7 @@
 // 12 domain scores in pgvector, and a re-rank that rewards a shared outlier.
 // What people CARE about (interests.ts) weighs most: bio, READMEs, descriptions and dependencies,
 // each interest backed by a quote. Rules-based on purpose: no AI keys, no rate limits, same answer every time during a live vote.
+import { repoImages } from "./images.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { clip, type Counts, type Evidence, type Interest, interestMatch, isCommonLib, type Project, rarity, readPerson, type RepoDoc, THEME, themesOf, tidy } from "./interests.ts";
 
@@ -526,7 +527,7 @@ async function ensureProfile(username: string, seedMode: boolean, force = false)
 }
 
 // ---------- gifts: from your twin's library (what they starred or built, that you haven't) ----------
-type Gift = { owner: string; repo: string; url: string; stars: number; language: string | null; description: string | null; reason: string; source: "starred" | "built" };
+type Gift = { owner: string; repo: string; url: string; stars: number; language: string | null; description: string | null; reason: string; source: "starred" | "built"; image?: string };
 // deno-lint-ignore no-explicit-any
 type GhRepo = any;
 
@@ -627,7 +628,7 @@ type Kind = "twin" | "nemesis" | "compare";
 const L = (k: string) => LABEL[k] ?? k;
 
 // ---------- why you matched: every reason points at something real on both profiles ----------
-type Side = { quote: string; repo: string | null; source: string; word?: string } | null;
+type Side = { quote: string; repo: string | null; source: string; word?: string; image?: string } | null;
 type Reason = { type: "interest" | "library" | "starred" | "outlier" | "core" | "place" | "rhythm" | "year"; title: string; short: string; mine: Side; theirs: Side };
 const EV_ORDER = ["about", "bio", "profile", "readme", "topics", "name", "mention"];
 
@@ -860,8 +861,15 @@ Deno.serve(async (req) => {
       compare: compareRaw ? basePairing("compare", me, compareRaw.c, toScore(compareRaw.rr), pool, compareLib) : null,
     };
 
-    // log the headline match for the live ticker
     const main = pairs.compare ?? pairs.twin;
+    // pictures for what the story shows: the projects that connected you, and their library
+    const top = main.reasons[0];
+    const shown = [top?.mine?.repo, top?.theirs?.repo, ...main.gifts.map((g) => `${g.owner}/${g.repo}`)].filter((x): x is string => !!x);
+    const pics = await repoImages(shown, ghHeaders());
+    for (const s of [top?.mine, top?.theirs]) if (s?.repo && pics.has(s.repo)) s.image = pics.get(s.repo);
+    for (const g of main.gifts) g.image = pics.get(`${g.owner}/${g.repo}`);
+
+    // log the headline match for the live ticker
     const { data: m } = await db.from("matches").insert({
       user_a: username, user_b: main.profile.username, similarity_score: main.score, shared_traits: main.shared_traits,
     }).select("id").single();

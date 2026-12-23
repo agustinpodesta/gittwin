@@ -66,7 +66,7 @@ export type DevProfile = {
 export type Project = { name: string; url: string; about: string; made_with: string[]; stars: number; themes: string[] };
 
 // Why you matched. Every reason points at something real on both profiles.
-export type Side = { quote: string; repo: string | null; source: string; word?: string } | null;
+export type Side = { quote: string; repo: string | null; source: string; word?: string; image?: string } | null; // image = a picture its author published on GitHub
 export type Reason = {
   type: "interest" | "library" | "starred" | "outlier" | "core" | "place" | "rhythm" | "year";
   title: string; // "You're both into climate & the environment"
@@ -85,6 +85,7 @@ export type Gift = {
   description: string | null;
   reason: string; // 1 sentence
   source: "starred" | "built";
+  image?: string;
 };
 
 export type PairKind = "twin" | "nemesis" | "compare";

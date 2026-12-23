@@ -154,13 +154,14 @@ const minjiGift: Gift = {
   description: "Live-coded audio-reactive shaders for the browser, with MIDI in.",
   reason: "Because you built lofi-synth.",
   source: "built",
+  image: "https://repository-images.githubusercontent.com/82958851/dfcdff80-805f-11eb-996a-61e7b377238d",
 };
 
 const mockReasons: Reason[] = [
   {
     type: "interest", title: "You're both into music & sound", short: "Music",
     mine: { quote: "A WebAudio synth that plays lo-fi beats while you code.", repo: "alex-kim/lofi-synth", source: "about", word: "synth" },
-    theirs: { quote: "Live-coded shaders that move with your music.", repo: "minji-dev/shader-jam", source: "about", word: "music" },
+    theirs: { quote: "Live-coded shaders that move with your music.", repo: "minji-dev/shader-jam", source: "about", word: "music", image: "https://repository-images.githubusercontent.com/82958851/dfcdff80-805f-11eb-996a-61e7b377238d" },
   },
   {
     type: "interest", title: "You're both into teaching others", short: "Teaching",

@@ -16,7 +16,7 @@ export default function Privacy() {
       <p className="mt-5 text-[18px]">GitTwin uses public GitHub information to match developers with each other. We don&apos;t sell it, show ads or use it for anything else.</p>
 
       <h2 className={H}>If you only search</h2>
-      <p className="mt-3">We read the public profile of the username you type and keep it for about a day so the page works. It is never shown to anyone as a match, and then it&apos;s deleted. The live feed only says that &ldquo;someone&rdquo; found a match, unless you press a share button. Then your username appears there too.</p>
+      <p className="mt-3">We read the public profile of the username you type and keep it for about a day so the page works. It is never shown to anyone as a match, and then it&apos;s deleted. The live feed only says that &ldquo;someone&rdquo; found a match, unless you copy your link or invite a friend. Then your username appears there too. Sharing a picture of a slide doesn&apos;t post anything.</p>
 
       <h2 className={H}>If you join</h2>
       <p className="mt-3">You can be shown as someone&apos;s twin. We save:</p>

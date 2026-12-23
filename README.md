@@ -7,7 +7,7 @@ Type any GitHub username. No login. In about two seconds you meet:
 - 👯 **Your Dev Twin**, the developer whose GitHub looks most like yours (same languages, same 2 AM pushes, same fork habits)
 - ⚔️ **Your Dev Nemesis**, your exact opposite. Never let them review your PRs.
 
-Then download your 9:16 story card and post it.
+Then share any slide as a 9:16 story.
 
 **Three ways to match:**
 - 👯 **Your Twin**: the developer most like you, out of everyone who joined plus a starter set of open source developers.
@@ -31,7 +31,7 @@ Postgres + `pgvector` pulls the closest stacks, a second index pulls the people 
 |---|---|
 | **Postgres + pgvector** | `dev_profiles.embedding vector(12)` holds the 12 domain scores, and the `find_dev_twins()` RPC uses cosine distance `<=>` for the 15 nearest candidates, the furthest profile (nemesis) and how rare your outlier is |
 | **Edge Functions** | `analyze-github` fetches GitHub, reads bios, READMEs and dependencies for interests (`interests.ts`), classifies repos by topics, description, name and language (rules-based, no AI keys), finds where your commits go, reads local coding hours from commit timezones, re-ranks by shared interests, picks repos from your twin's library, writes the pair copy and logs the match |
-| **Realtime** | `postgres_changes` on `feed` drives the live feed. It is private by default: you show up as "someone" until you share your card, and only well-known builders (5,000+ followers) are named. The full `matches` log is not publicly readable. |
+| **Realtime** | `postgres_changes` on `feed` drives the live feed. It is private by default: you show up as "someone" until you copy a link, and only well-known builders (5,000+ followers) are named. The full `matches` log is not publicly readable. |
 | **Auth** | Searching needs no login. To be *matched with*, you join with GitHub sign-in, which proves the profile is yours. You can remove yourself anytime (`/privacy`) |
 | **Cron** | `forget_lookups()` runs hourly and deletes searches of people who did not join after a day |
 
@@ -51,7 +51,7 @@ node --env-file=.env.local scripts/seed.mjs --refresh user1 user2   # re-analyze
 npm run dev
 ```
 
-Add `?mock=1` to the URL to preview the result card without a backend. Share links look like `/?u=torvalds`; invite links look like `/?vs=yourname`.
+Add `?mock=1` to the URL to preview the story without a backend. Share links look like `/?u=torvalds`; invite links look like `/?vs=yourname`.
 
 ## Stack
 

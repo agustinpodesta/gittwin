@@ -115,6 +115,11 @@ body {
 
 /* The staged reveal: full-screen paper */
 .story { background-color: var(--paper); height: 100dvh; }
+/* Slides size themselves to their own frame, so the shared picture is the same slide at 405x720 */
+.story, .shot { container-type: size; }
+.shot { background-color: var(--paper); }
+.shot, .shot * { animation: none !important; transition: none !important; }
+.shot .flip-front { display: none; }
 @keyframes drift { from { transform: translateX(0); } to { transform: translateX(-12%); } }
 .drift { animation: drift 24s linear infinite alternate; }
 
@@ -122,8 +127,8 @@ body {
 .no-bar::-webkit-scrollbar { display: none; }
 .slide-next { animation: slide-next 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .slide-back { animation: slide-back 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-@keyframes slide-next { from { opacity: 0; transform: translateY(18dvh); } }
-@keyframes slide-back { from { opacity: 0; transform: translateY(-18dvh); } }
+@keyframes slide-next { from { opacity: 0; transform: translateY(18cqh); } }
+@keyframes slide-back { from { opacity: 0; transform: translateY(-18cqh); } }
 @keyframes fade-in { from { opacity: 0; } }
 .backdrop { animation: fade-in 0.8s 0.2s ease-out both; }
 /* mystery mark turns over into the twin's photo */
@@ -132,9 +137,6 @@ body {
 .flip-front { animation: flip-out 0.22s 2.4s ease-in both; }
 .flip-back { animation: flip-in 0.3s 2.62s cubic-bezier(0.2, 0.9, 0.3, 1.25) both; }
 
-/* Story card wave */
-@keyframes wave-flow { to { stroke-dashoffset: -48; } }
-.wave-flow { stroke-dasharray: 8 8; animation: wave-flow 1.2s linear infinite; }
 
 @keyframes skel { to { background-position: -200% 0; } }
 .skel {

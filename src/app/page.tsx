@@ -11,7 +11,6 @@ import TopBar, { Logo } from "@/components/TopBar";
 import HeroDiagram, { CommitLog } from "@/components/HeroDiagram";
 import Riso from "@/components/Riso";
 import RoomFeed, { useRoom } from "@/components/RoomFeed";
-import ResultView from "@/components/ResultView";
 import TwinStory from "@/components/TwinStory";
 
 const RANDOM = ["torvalds","gaearon","sindresorhus","antirez","levelsio","yyx990803","shadcn","rauchg","karpathy","leerob","t3dotgg","kentcdodds","wesbos","cassidoo","addyosmani","tj","mitchellh","geohot","ThePrimeagen","jessfraz","kelseyhightower","swyxio","charliermarsh","Jarred-Sumner","pacocoursey","emilkowalski","Nutlope","hwchase17","simonw","steven-tey","dhh","mrdoob","sebmarkbage","tiangolo","ry","Rich-Harris"];
@@ -41,7 +40,7 @@ function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
-  const [story, setStory] = useState<null | "live" | "replay">(null);
+  const [story, setStory] = useState<null | "live" | "end">(null);
   const [retryIn, setRetryIn] = useState(0);
   const lastRun = useRef<{ raw: string; vs: string | null } | null>(null);
   const started = useRef<string | null>(null);
@@ -77,7 +76,7 @@ function Home() {
       setError(null);
       setResult(null);
       setLoading(true);
-      if (!hasIntent()) setStory("live"); // back from GitHub sign-in: straight to the result
+      setStory(hasIntent() ? "end" : "live"); // back from GitHub sign-in: straight to the join card
       const id = ++runId.current;
       window.scrollTo({ top: 0, behavior: "smooth" });
       try {
@@ -86,6 +85,7 @@ function Home() {
         setResult(res);
         if (!opts.mock) {
           const q = `/?u=${encodeURIComponent(res.profile.username)}${friend ? `&vs=${encodeURIComponent(friend)}` : ""}`;
+          started.current = `${res.profile.username}|${friend}`.toLowerCase(); // our own redirect must not search again
           router.replace(q, { scroll: false });
         }
       } catch (e) {
@@ -102,7 +102,7 @@ function Home() {
   );
 
   useEffect(() => {
-    const key = isMock ? `mock|${vs ?? ""}` : uParam ? `${uParam}|${vs ?? ""}` : null;
+    const key = isMock ? `mock|${vs ?? ""}` : uParam ? `${uParam}|${vs ?? ""}`.toLowerCase() : null;
     if (key && started.current !== key) {
       started.current = key;
       void run(isMock ? getMock().profile.username : uParam!, { mock: isMock, vs });
@@ -137,13 +137,10 @@ function Home() {
 
   return (
     <>
-      {story && <TwinStory username={value} data={result} replay={story === "replay"} onDone={() => setStory(null)} onCancel={cancel} />}
+      {story && <TwinStory username={value} data={result} demo={isMock} startAtEnd={story === "end"} onDone={reset} onCancel={cancel} />}
       <div inert={!!story} className="flex min-h-dvh flex-col">
       <TopBar onHome={reset} count={room.count} />
       <main className="mx-auto flex w-full max-w-[680px] flex-1 flex-col px-5 pb-16 pt-8 sm:pt-12">
-        {result ? (
-          <ResultView demo={isMock} key={`${result.profile.username}|${result.compare?.profile.username ?? ""}`} data={result} onReset={reset} onReplay={() => setStory("replay")} />
-        ) : (
           <>
             {inviteMode ? (
               <div className="rise">
@@ -254,7 +251,6 @@ function Home() {
               </div>
             )}
           </>
-        )}
       </main>
       <footer className="mx-auto w-full max-w-[680px] px-5 pb-8 font-mono text-[11px] text-faint">
         <div className="border-t border-text pt-4">

@@ -11,7 +11,7 @@ const UL = "mt-3 list-disc space-y-1.5 pl-5 marker:text-pink";
 export default function Privacy() {
   return (
     <main className="mx-auto w-full max-w-[620px] px-5 pb-20 pt-8 text-[16px] leading-relaxed">
-      <Link href="/" className="inline-flex items-center gap-2 font-extrabold tracking-[-0.04em]"><Logo size={22} /> gittwin</Link>
+      <Link href="/" className="inline-flex items-center gap-2 font-extrabold tracking-[-0.04em]"><Logo size={26} /> gittwin</Link>
       <h1 className="mt-10 text-[clamp(40px,10vw,60px)] font-extrabold leading-[0.92] tracking-[-0.05em]" style={{ fontStretch: "78%" }}>Your data, in plain words</h1>
       <p className="mt-5 text-[18px]">GitTwin uses public GitHub information to match developers with each other. We don&apos;t sell it, show ads or use it for anything else.</p>
 

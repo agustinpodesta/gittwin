@@ -122,7 +122,7 @@ export default function TwinStory({ username, data, demo, startAtEnd = false, on
             <button type="button" onClick={() => go(-1)} aria-label={S.back} className="press -ml-2 p-2 text-text"><ArrowUp size={20} /></button>
           )}
         </span>
-        <span className="flex justify-center"><Logo size={24} /></span>
+        <span className="flex justify-center"><Logo size={28} /></span>
         <button type="button" onClick={leave} className="press -mr-2 flex items-center justify-end gap-1 p-2 font-mono text-xs text-muted hover:text-text">
           {!data ? S.cancel : name === "end" ? S.close : S.skip} <X size={14} />
         </button>
@@ -178,9 +178,9 @@ const avatarOf = (p: { avatar_url: string | null; username: string }) => p.avata
 function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className="absolute inset-0 flex flex-col">
-      <div className="flex h-10 shrink-0 items-end justify-center"><Logo size={24} /></div>
+      <div className="h-7 shrink-0" />
       <div className="flex min-h-0 flex-1 flex-col px-6">{children}</div>
-      <div className="flex h-[76px] shrink-0 items-start justify-center pt-2"><span className="border-2 border-text bg-paper px-4 py-2 text-[20px] font-extrabold tracking-[-0.04em]">GitTwin</span></div>
+      <div className="flex h-[76px] shrink-0 items-start justify-center pt-2"><span className="flex h-[50px] items-center gap-2 border-2 border-text bg-paper pl-3 pr-4 text-[22px] font-extrabold tracking-[-0.04em]"><Logo size={34} /> GitTwin</span></div>
     </div>
   );
 }
@@ -268,7 +268,7 @@ function Who({ pairing }: { pairing: Pairing }) {
       {/* centred with flex: auto margins get lost when the slide becomes a picture */}
       <div className="flex justify-center"><div className="flip relative h-[104px] w-[104px]">
         <span className="absolute inset-0 translate-x-1.5 translate-y-1.5 bg-pink" />
-        <span className="flip-front absolute inset-0 flex items-center justify-center border-2 border-text bg-paper"><Logo size={60} /></span>
+        <span className="flip-front absolute inset-0 flex items-center justify-center border-2 border-text bg-paper"><Logo size={76} /></span>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={avatarOf(p)} alt="" width={104} height={104} className="flip-back absolute inset-0 h-full w-full border-2 border-text bg-surface-2 object-cover" />
       </div></div>

@@ -35,6 +35,7 @@ export const COPY = {
   copied: "Link copied!",
   again: "Try another username",
   footer: "Made at Supabase Builder Day Seoul",
+  notGithub: "Not affiliated with GitHub or Spotify.",
   footerStack: "Postgres + pgvector · Edge Functions · Realtime · Auth",
   notFound: "We couldn't find that GitHub user. Check the spelling?",
   rateLimited: "GitHub is asking us to slow down. Try again in a minute.",

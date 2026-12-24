@@ -38,4 +38,4 @@
 - [x] GitHub sign-in switched on (user); Join card visible live
 - [x] Shared pictures say "GitTwin" instead of the web address
 - [ ] First real join + remove test (user signs in)
-- [ ] Logo: two cats joined by a tail, in two inks (waiting for the user to choose)
+- [x] Logo: two overlapping paper-cut cat heads (header, story, shared pictures, link preview, tab and phone icons); "Not affiliated with GitHub or Spotify" in the footer

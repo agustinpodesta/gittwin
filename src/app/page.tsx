@@ -255,9 +255,10 @@ function Home() {
       <footer className="mx-auto w-full max-w-[680px] px-5 pb-8 font-mono text-[11px] text-faint">
         <div className="border-t border-text pt-4">
           <div className="flex items-center gap-2 text-muted">
-            <Logo size={14} />
+            <Logo size={18} />
             <span>{COPY.footer}</span>
           </div>
+          <div className="mt-1">{COPY.notGithub}</div>
           <div className="mt-1">{COPY.footerStack} · <Link href="/privacy" className="text-text underline underline-offset-2">{COPY.privacyLink}</Link></div>
         </div>
       </footer>

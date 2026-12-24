@@ -1,13 +1,18 @@
 "use client";
 
+import { useId } from "react";
+import { BLUE_AT, CAT, INK, PINK_AT } from "@/lib/mark";
+
 // Masthead: wordmark on the left, live count on the right, a double rule underneath (like a printed zine).
 
-export function Logo({ size = 22 }: { size?: number }) {
-  // Two squares, two inks, overprinted where they overlap.
+export function Logo({ size = 26 }: { size?: number }) {
+  const id = useId();
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <rect x="2" y="5" width="13" height="13" fill="var(--blue)" />
-      <rect x="9" y="8" width="13" height="13" fill="var(--pink)" style={{ mixBlendMode: "multiply" }} />
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden className="shrink-0">
+      <clipPath id={id}><path d={CAT} transform={BLUE_AT} /></clipPath>
+      <path d={CAT} transform={BLUE_AT} fill={INK.blue} />
+      <path d={CAT} transform={PINK_AT} fill={INK.pink} />
+      <g clipPath={`url(#${id})`}><path d={CAT} transform={PINK_AT} fill={INK.both} /></g>
     </svg>
   );
 }

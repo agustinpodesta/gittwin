@@ -40,5 +40,6 @@
 - [x] Failed GitHub sign-ins now show a message; retry starts from a clean address
 - [x] Replace the GitHub Client Secret in Supabase (user): GitHub rejected the saved one on Dec 24 (incorrect_client_credentials)
 - [x] First real join works (Dec 24, checked in the database)
-- [ ] Test "Remove me" with a real account (user)
+- [x] "Remove me" works with a real account (Dec 24, checked in the database)
+- [ ] Coming back after leaving: test from /privacy (the result link is refused while on the "don't include" list)
 - [x] Logo: two overlapping paper-cut cat heads (header, story, shared pictures, link preview, tab and phone icons); "Not affiliated with GitHub or Spotify" in the footer

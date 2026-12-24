@@ -32,7 +32,7 @@ export default function Privacy() {
 
       <h2 className={H}>Remove yourself</h2>
       <p className="mt-3">Sign in with GitHub so we know it&apos;s really you. We then delete your profile, your matches and your sign-in, and keep only your username on a &ldquo;don&apos;t include&rdquo; list so you aren&apos;t added again. Cards other people already saved to their own devices are out of our reach.</p>
-      <div className="mt-5"><JoinCard place="privacy" /></div>
+      <div id="join" className="mt-5 scroll-mt-6"><JoinCard place="privacy" /></div>
 
       <h2 className={H}>Where it lives</h2>
       <p className="mt-3">In a Supabase database in Seoul. The site runs on Vercel. Both keep standard technical logs, such as IP addresses. Signing in saves a login token in your browser; there are no tracking cookies.</p>

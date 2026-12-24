@@ -240,6 +240,11 @@ function Home() {
             ) : error ? (
               <p role="alert" className="rise mt-6 border-l-4 border-pink bg-pink-tint px-4 py-3 text-sm font-medium text-text">
                 {error}
+                {error.includes("asked not to be") && (
+                  <span className="mt-1 block">
+                    {COPY.comeBack} <Link href="/privacy#join" className="font-bold underline decoration-pink decoration-2 underline-offset-2">{COPY.comeBackLink}</Link>
+                  </span>
+                )}
               </p>
             ) : null}
 

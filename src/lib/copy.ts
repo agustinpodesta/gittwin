@@ -42,6 +42,8 @@ export const COPY = {
   busyTitle: "GitTwin is very popular right now",
   busyBody: "GitHub only lets us read so many profiles a minute. Yours is next in line: try again in a moment.",
   busyRetry: (s: number) => (s > 0 ? `Try again in ${s}s` : "Try again"),
+  comeBack: "Is this you?",
+  comeBackLink: "You can come back any time.",
   join: {
     title: "Want to be someone's twin too?",
     body: "Right now nobody can match with you. Join, and developers who care about the same things can find you.",

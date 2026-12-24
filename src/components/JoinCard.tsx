@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { COPY } from "@/lib/copy";
-import { joinAvailable, membership, signInWithGithub, supabase, takeIntent, type Member } from "@/lib/supabase";
+import { clearSignInError, joinAvailable, membership, signInWithGithub, supabase, takeIntent, type Member } from "@/lib/supabase";
 
 const J = COPY.join;
 type State = "hidden" | "out" | "in" | "joined" | "left";
@@ -16,11 +16,11 @@ export default function JoinCard({ place, demo = false }: { place: "result" | "p
   const [who, setWho] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const act = useCallback(async (action: "join" | "leave" | "me"): Promise<Member | null> => {
     setBusy(true);
-    setError(false);
+    setError(null);
     try {
       const m = await membership(action);
       setWho(m.username);
@@ -28,7 +28,7 @@ export default function JoinCard({ place, demo = false }: { place: "result" | "p
       setState(action === "leave" ? "left" : m.joined ? "joined" : "in");
       return m;
     } catch {
-      setError(true);
+      setError(J.error);
       return null;
     } finally {
       setBusy(false);
@@ -43,7 +43,12 @@ export default function JoinCard({ place, demo = false }: { place: "result" | "p
       const { data } = await supabase.auth.getSession();
       if (!alive) return;
       const intent = takeIntent();
-      if (!data.session) return setState("out");
+      if (!data.session) {
+        // Came back from GitHub without being signed in: say so instead of showing the button again.
+        if (intent) setError(J.signInError);
+        clearSignInError();
+        return setState("out");
+      }
       setState("in");
       if (intent === "leave") {
         await act("me");
@@ -57,10 +62,11 @@ export default function JoinCard({ place, demo = false }: { place: "result" | "p
     if (demo) return setState("joined");
     if (state === "in" && action === "join") return void act("join");
     setBusy(true);
+    setError(null);
     try {
       await signInWithGithub(action);
     } catch {
-      setError(true);
+      setError(J.error);
       setBusy(false);
     }
   }
@@ -103,7 +109,7 @@ export default function JoinCard({ place, demo = false }: { place: "result" | "p
           )}
         </div>
       )}
-      {error && <p role="alert" className="mt-3 text-sm font-semibold">{J.error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm font-semibold">{error}</p>}
     </section>
   );
 }

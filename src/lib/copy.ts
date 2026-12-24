@@ -59,6 +59,7 @@ export const COPY = {
     keep: "Keep it",
     left: (u: string) => `Done. @${u} is deleted and won't be added again.`,
     error: "That didn't work. Please try again in a moment.",
+    signInError: "GitHub sign-in didn't finish, so nothing was changed. Please try again.",
     unavailable: "Sign-in isn't switched on yet. Until it is, open an issue on GitHub from the account you want removed.",
   },
   privacyLink: "Your data",

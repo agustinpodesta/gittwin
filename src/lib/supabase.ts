@@ -47,9 +47,21 @@ export function joinAvailable() {
   return available;
 }
 
+// The page address without anything a previous sign-in attempt left behind. A stale ?error=
+// would make the next, successful sign-in look failed.
+function cleanAddress() {
+  const u = new URL(location.href);
+  for (const k of ["error", "error_code", "error_description", "code"]) u.searchParams.delete(k);
+  u.hash = "";
+  return u.toString();
+}
+export function clearSignInError() {
+  if (/[?&#]error=/.test(location.href)) history.replaceState(history.state, "", cleanAddress());
+}
+
 export async function signInWithGithub(intent: "join" | "leave") {
   sessionStorage.setItem(INTENT, intent);
-  const { error } = await supabase.auth.signInWithOAuth({ provider: "github", options: { redirectTo: location.href.split("#")[0] } });
+  const { error } = await supabase.auth.signInWithOAuth({ provider: "github", options: { redirectTo: cleanAddress() } });
   if (error) {
     sessionStorage.removeItem(INTENT);
     throw error;

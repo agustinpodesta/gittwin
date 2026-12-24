@@ -174,13 +174,13 @@ export default function TwinStory({ username, data, demo, startAtEnd = false, on
 
 const avatarOf = (p: { avatar_url: string | null; username: string }) => p.avatar_url ?? `https://github.com/${p.username}.png`;
 
-// Same slide, fixed 9:16 frame, with our address where the buttons were.
+// Same slide, fixed 9:16 frame, with our name where the buttons were.
 function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className="absolute inset-0 flex flex-col">
       <div className="flex h-10 shrink-0 items-end justify-center"><Logo size={24} /></div>
       <div className="flex min-h-0 flex-1 flex-col px-6">{children}</div>
-      <div className="flex h-[76px] shrink-0 items-start justify-center pt-2"><span className="border-2 border-text bg-paper px-4 py-2 text-[17px] font-extrabold tracking-[-0.03em]">gittwin.vercel.app</span></div>
+      <div className="flex h-[76px] shrink-0 items-start justify-center pt-2"><span className="border-2 border-text bg-paper px-4 py-2 text-[20px] font-extrabold tracking-[-0.04em]">GitTwin</span></div>
     </div>
   );
 }

@@ -37,5 +37,7 @@
 - [ ] Try sharing on a real iPhone and Android (user)
 - [x] GitHub sign-in switched on (user); Join card visible live
 - [x] Shared pictures say "GitTwin" instead of the web address
+- [x] Failed GitHub sign-ins now show a message; retry starts from a clean address
+- [ ] Replace the GitHub Client Secret in Supabase (user): GitHub rejected the saved one on Dec 24 (incorrect_client_credentials)
 - [ ] First real join + remove test (user signs in)
 - [x] Logo: two overlapping paper-cut cat heads (header, story, shared pictures, link preview, tab and phone icons); "Not affiliated with GitHub or Spotify" in the footer

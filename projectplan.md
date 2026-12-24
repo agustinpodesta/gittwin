@@ -35,3 +35,7 @@
 - [x] Project pictures on the "why" and "library" slides (linked from GitHub, shrunk by Vercel, nothing stored), drawn cover as fallback
 - [x] Share any slide as a 1080x1920 picture; last slide only has actions (compare, link, join)
 - [ ] Try sharing on a real iPhone and Android (user)
+- [x] GitHub sign-in switched on (user); Join card visible live
+- [x] Shared pictures say "GitTwin" instead of the web address
+- [ ] First real join + remove test (user signs in)
+- [ ] Logo: two cats joined by a tail, in two inks (waiting for the user to choose)

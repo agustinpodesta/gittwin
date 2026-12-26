@@ -1,19 +1,19 @@
 # GitTwin 👯
 
-**Spotify Audio Twin, for your GitHub commits.**
+**Find the developer whose projects are most like yours.** Like Spotify's Audio Twin, but for GitHub, and it tells you who they are.
 
-Type any GitHub username. No login. In about two seconds you meet:
+**Try it: [gittwin.vercel.app](https://gittwin.vercel.app)**
 
-- 👯 **Your Dev Twin**, the developer whose GitHub looks most like yours (same languages, same 2 AM pushes, same fork habits)
-- ⚔️ **Your Dev Nemesis**, your exact opposite. Never let them review your PRs.
+Type any GitHub username. No login. You get:
 
-Then share any slide as a 9:16 story.
+- 👯 **Your twin**: the developer who builds things most like you, out of everyone who joined plus a starter set of open source developers.
+- 💬 **Why you matched**: a quote from you next to a quote from them.
+- 🎁 **Something from their library**: one of their projects you might like.
+- ⚔️ **Your exact opposite**: the developer least like you.
 
-**Three ways to match:**
-- 👯 **Your Twin**: the developer most like you, out of everyone who joined plus a starter set of open source developers.
-- 🤝 **Compare with a friend**: send `gittwin…/?vs=you`. Your friend only sees the score after entering their own username (Spotify Blend-style).
+Every slide can be shared as a 9:16 picture. You can also **compare with a friend**: send them `gittwin.vercel.app/?vs=you`, they enter their own username and see how alike you are.
 
-> Built in 90 minutes at **Supabase Builder Day Seoul**.
+> Started at **Supabase Builder Day Seoul**. Not affiliated with GitHub or Spotify.
 
 ---
 
@@ -23,7 +23,7 @@ GitTwin reads what you **care about**, not just your stack. It opens your bio, y
 
 It also finds your **core repo** (where your commits actually go) and your **outlier repo** (the side project nothing else on your profile looks like), and scores you across 12 domains.
 
-Postgres + `pgvector` pulls the closest stacks, a second index pulls the people who share your interests, and GitTwin re-ranks both lists. Rare interests count more: sharing "growing food" says a lot, sharing "React" says little. The furthest profile is your nemesis.
+Postgres + `pgvector` pulls the closest stacks, a second index pulls the people who share your interests, and GitTwin re-ranks both lists. Rare interests count more: sharing "growing food" says a lot, sharing "React" says little. The furthest profile is your exact opposite.
 
 ## Supabase, used for real
 
@@ -35,7 +35,7 @@ Postgres + `pgvector` pulls the closest stacks, a second index pulls the people 
 | **Auth** | Searching needs no login. To be *matched with*, you join with GitHub sign-in, which proves the profile is yours. You can remove yourself anytime (`/privacy`) |
 | **Cron** | `forget_lookups()` runs hourly and deletes searches of people who did not join after a day |
 
-No AI keys on purpose: no rate limits, no key errors, and the same answer every time during a live vote. Profiles are cached for 6 hours. When GitHub's own limits are hit (5,000 requests an hour, 30 commit searches a minute), returning users get their cached profile and new users see a short "very popular right now" screen with a retry timer instead of an error.
+No AI keys on purpose: no rate limits, no key errors, and the same profile always gets read the same way. Profiles are cached for 6 hours. When GitHub's own limits are hit (5,000 requests an hour, 30 commit searches a minute), returning users get their cached profile and new users see a short "very popular right now" screen with a retry timer instead of an error.
 
 ## Run it yourself
 
@@ -45,14 +45,21 @@ cp .env.example .env.local          # fill in your Supabase URL + anon/publishab
 npx supabase link --project-ref <ref>
 npx supabase db push                 # schema, RPC, RLS, realtime, cron
 npx supabase secrets set GITHUB_TOKEN=<a no-scope GitHub token>   # needed: 60 → 5,000 req/hr, commit search 10 → 30/min
+npx supabase secrets set SEED_KEY=<any long random text>          # same value as SEED_KEY in .env.local; protects seeding
 npx supabase functions deploy analyze-github
 node --env-file=.env.local scripts/seed.mjs   # seeds ~200 well-known builders from around the world
 node --env-file=.env.local scripts/seed.mjs --refresh user1 user2   # re-analyze specific builders
 npm run dev
 ```
 
+The "Join with GitHub" card only appears once you turn on the GitHub provider in Supabase Auth.
+
 Add `?mock=1` to the URL to preview the story without a backend. Share links look like `/?u=torvalds`; invite links look like `/?vs=yourname`.
 
 ## Stack
 
 Next.js 15 · TypeScript · Tailwind · Supabase (Postgres, pgvector, Edge Functions, Realtime, Auth) · html-to-image · Vercel
+
+## License
+
+[MIT](LICENSE)

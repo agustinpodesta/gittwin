@@ -82,7 +82,7 @@ export default function RoomFeed({
           {rows.map((r, i) => {
             const target = r.a_name ?? r.b_name;
             const other = r.b_name ? `@${r.b_name}` : r.kind === "compare" ? COPY.aFriend : COPY.aDev;
-            const hot = r.score >= 85;
+            const hot = r.score >= 75;
             return (
               <li key={r.id} className={r.id === fresh ? "register" : "rise"} style={r.id === fresh ? undefined : { animationDelay: `${380 + i * 60}ms` }}>
                 <button

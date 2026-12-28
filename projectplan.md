@@ -44,3 +44,4 @@
 - [x] Coming back after leaving works with a real account (Dec 24); the "asked not to be on GitTwin" message links to the join card
 - [x] Logo: two overlapping paper-cut cat heads (header, story, shared pictures, link preview, tab and phone icons); "Not affiliated with GitHub or Spotify" in the footer
 - [x] README matches the current app; MIT license added (Dec 26)
+- [x] Fairer matches after r/github feedback (Dec 28): joined people only win ties, thin profiles score low, new score scale (random pair ~20%, typical twin ~67%)

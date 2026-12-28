@@ -595,19 +595,21 @@ const jaccard = (a: string[], b: string[]) => {
   return inter / (new Set([...A, ...B]).size || 1);
 };
 // One curve for every score so a twin and a friend-compare read on the same scale.
-// Someone who joined wins over a slightly closer well-known developer: they are here to meet people.
-const JOINED_MIN = 70;
-const JOINED_BONUS = 6;
+// Checked on 259 real searches (Dec 28): two random developers land around 20, a typical twin around 67,
+// a very close one above 80.
 const WELL_KNOWN = 5000; // followers
-const toScore = (x: number) => Math.round(99 * Math.sqrt(clamp(x)));
+const toScore = (x: number) => Math.round(99 * clamp(x) ** 1.2);
+// How much a match can be trusted: nothing readable on the profile is a guess, one shared interest is thin.
+const GUESS = 0.55, ONE_SHARED = 0.92, TWO_SHARED = 0.97;
 type Pool = { counts: Counts; size: number };
 const sharedLibs = (a: Profile, b: Profile) => Object.keys(a.libs ?? {}).filter((l) => (b.libs ?? {})[l] && !isCommonLib(l));
 // What you care about weighs most, then what you build with and how.
 function rerank(me: Profile, c: Profile, cos: number, pool: Pool) {
   const stack = 0.65 * cos + (c.outlier_repo?.category === me.outlier_repo.category ? 0.25 : 0) + 0.10 * jaccard(me.subcategories, c.subcategories);
-  if (!me.interests?.length) return stack; // nothing to read: fall back to the stack
-  const { sim } = interestMatch(me.interests, c.interests ?? [], pool.counts, pool.size);
-  return 0.60 * Math.sqrt(sim) + 0.34 * stack + 0.06 * Math.min(1, sharedLibs(me, c).length / 2);
+  if (!me.interests?.length) return GUESS * stack; // nothing to read: fall back to the stack
+  const { sim, shared } = interestMatch(me.interests, c.interests ?? [], pool.counts, pool.size);
+  const trust = shared.length <= 1 ? ONE_SHARED : shared.length === 2 ? TWO_SHARED : 1;
+  return trust * (0.60 * Math.sqrt(sim) + 0.34 * stack + 0.06 * Math.min(1, sharedLibs(me, c).length / 2));
 }
 const strip = (p: Profile) => {
   const { user_id: _u, terms_version: _tv, joined_at, dist: _d, outlier_category: _o, embedding: _e, theme_overlap: _t, near_rank: _n, theme_rank: _r, ...rest } = p;
@@ -835,7 +837,8 @@ Deno.serve(async (req) => {
     const pool: Pool = { counts: r.theme_counts ?? {}, size: Number(r.pool_size) };
     const known = bestOf(me, r.famous, pool);
     const member = bestOf(me, r.room, pool);
-    const twin = member && toScore(member.rr) >= JOINED_MIN && toScore(member.rr) + JOINED_BONUS >= (known ? toScore(known.rr) : 0) ? member : known ?? member;
+    // The closest match wins. Someone who joined only wins a tie: they are here to meet people.
+    const twin = member && toScore(member.rr) >= (known ? toScore(known.rr) : 0) ? member : known ?? member;
     if (!twin) return json({ error: "The pool is empty, run the seed script" }, 503);
 
     let compareRaw: { c: Profile; rr: number } | null = null;

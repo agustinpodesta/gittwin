@@ -179,7 +179,7 @@ const starGift: Gift = {
 const twin: Pairing = {
   kind: "twin",
   profile: minji,
-  score: 94,
+  score: 81,
   archetype: "AI Agents × Creative Coding",
   headline: "You both build AI agents by day and audio-reactive toys at midnight",
   same_core: true,
@@ -198,7 +198,7 @@ const twin: Pairing = {
 const nemesis: Pairing = {
   kind: "nemesis",
   profile: linus,
-  score: 88,
+  score: 74,
   archetype: "Opposite Ends of the Stack",
   headline: "You orchestrate LLMs at midnight; they hand-merge a kernel at dawn",
   same_core: false,

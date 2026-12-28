@@ -101,6 +101,8 @@ export const COPY = {
     another: "Show me another",
     star: "Star it on GitHub",
     score: (u: string) => `Your match with @${u}`,
+    scale: "Two random developers usually get about 20%.",
+    guess: "There isn't much on your profile to read yet, so this one is mostly a guess.",
     opposite: "Your exact opposite:",
     meet: "Meet your twin",
     meetFriend: "See how you match",

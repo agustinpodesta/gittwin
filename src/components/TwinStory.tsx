@@ -137,7 +137,7 @@ export default function TwinStory({ username, data, demo, startAtEnd = false, on
           {pairing && name === "who" && <Who pairing={pairing} />}
           {pairing && name === "why" && <Why pairing={pairing} myAvatar={avatarOf(data!.profile)} />}
           {pairing && gift && name === "library" && <Library key={gift.url} pairing={pairing} gift={gift} more={pairing.gifts.length > 1} onMore={() => setPick(pick + 1)} />}
-          {pairing && name === "score" && <Score pairing={pairing} opposite={data!.nemesis.profile.username} />}
+          {pairing && name === "score" && <Score pairing={pairing} opposite={data!.nemesis.profile.username} guess={isGuess(data!)} />}
           {data && name === "end" && <End data={data} demo={demo} onAgain={onDone} />}
         </div>
       </div>
@@ -161,7 +161,7 @@ export default function TwinStory({ username, data, demo, startAtEnd = false, on
                 <ShareButton key={name} file={`gittwin-${username}-${name}.png`}>
                   {pairing && name === "who" && <><Globe view="low" me={me} twin={twin} frozen /><Frame><Who pairing={pairing} /></Frame></>}
                   {pairing && name === "why" && <><Backdrop pairing={pairing} /><Frame><Why pairing={pairing} myAvatar={avatarOf(data!.profile)} /></Frame></>}
-                  {pairing && name === "score" && <Frame><Score pairing={pairing} frozen /></Frame>}
+                  {pairing && name === "score" && <Frame><Score pairing={pairing} guess={isGuess(data!)} frozen /></Frame>}
                 </ShareButton>
               )}
             </>
@@ -374,7 +374,9 @@ function Library({ pairing, gift, more, onMore }: { pairing: Pairing; gift: Gift
   );
 }
 
-function Score({ pairing, opposite, frozen = false }: { pairing: Pairing; opposite?: string; frozen?: boolean }) {
+const isGuess = (d: AnalyzeResponse) => d.profile.interests !== undefined && !d.profile.interests?.length;
+
+function Score({ pairing, opposite, guess, frozen = false }: { pairing: Pairing; opposite?: string; guess: boolean; frozen?: boolean }) {
   const [n, setN] = useState(() => (frozen || reduced() ? pairing.score : 0));
   useEffect(() => {
     if (frozen || reduced()) return;
@@ -384,11 +386,11 @@ function Score({ pairing, opposite, frozen = false }: { pairing: Pairing; opposi
       const t = Math.min(1, Math.max(0, now - t0) / 1300);
       setN(Math.round(pairing.score * (1 - (1 - t) ** 3)));
       if (t < 1) raf = requestAnimationFrame(step);
-      else void import("canvas-confetti").then((m) => m.default({ particleCount: 140, spread: 85, origin: { y: 0.45 }, colors: ["#2f4ad0", "#ff4fa3", "#1b2140", "#ffc627"], zIndex: 60 }));
+      else if (!guess) void import("canvas-confetti").then((m) => m.default({ particleCount: 140, spread: 85, origin: { y: 0.45 }, colors: ["#2f4ad0", "#ff4fa3", "#1b2140", "#ffc627"], zIndex: 60 }));
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [pairing.score, frozen]);
+  }, [pairing.score, frozen, guess]);
   return (
     <div className="my-auto text-center">
       <p className="text-[17px] text-muted">{S.score(pairing.profile.username)}</p>
@@ -397,6 +399,7 @@ function Score({ pairing, opposite, frozen = false }: { pairing: Pairing; opposi
         <span aria-hidden><Riso dx={8} dy={5}>{n}%</Riso></span>
       </div>
       <p className="mx-auto mt-7 max-w-[380px] text-[20px] font-bold leading-snug">{pairing.headline}</p>
+      <p className="mx-auto mt-3 max-w-[340px] text-[15px] text-muted">{guess ? S.guess : S.scale}</p>
       {opposite && (
         <p className="rise mt-6 text-[15px] text-muted" style={{ animationDelay: "1800ms" }}>
           {S.opposite} <a href={`https://github.com/${opposite}`} target="_blank" rel="noopener" className="font-bold text-text underline decoration-pink decoration-2 underline-offset-4">@{opposite}</a>

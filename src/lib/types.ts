@@ -35,6 +35,7 @@ export type DevProfile = {
   display_name: string | null;
   avatar_url: string | null;
   bio: string | null;
+  interests?: { key: string }[] | null; // empty: nothing readable, so any match is a guess
   // Real GitHub metadata. null = not set on their profile -> don't render it.
   location: string | null;
   company: string | null;

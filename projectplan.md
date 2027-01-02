@@ -45,3 +45,4 @@
 - [x] Logo: two overlapping paper-cut cat heads (header, story, shared pictures, link preview, tab and phone icons); "Not affiliated with GitHub or Spotify" in the footer
 - [x] README matches the current app; MIT license added (Dec 26)
 - [x] Fairer matches after r/github feedback (Dec 28): joined people only win ties, thin profiles score low, new score scale (random pair ~20%, typical twin ~67%)
+- [x] More concrete matches after Reddit feedback (Jan 2): no shared main language costs up to 10% unless both show the same personal interest in 2+ places, broad topic without a shared word costs 7-15%

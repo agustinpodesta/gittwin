@@ -23,7 +23,7 @@ GitTwin reads what you **care about**, not just your stack. It opens your bio, y
 
 It also finds your **core repo** (where your commits actually go) and your **outlier repo** (the side project nothing else on your profile looks like), and scores you across 12 domains.
 
-Postgres + `pgvector` pulls the closest stacks, a second index pulls the people who share your interests, and GitTwin re-ranks both lists. Rare interests count more: sharing "growing food" says a lot, sharing "React" says little. The furthest profile is your exact opposite.
+Postgres + `pgvector` pulls the closest stacks, a second index pulls the people who share your interests, and GitTwin re-ranks both lists. Rare interests count more: sharing "growing food" says a lot, sharing "React" says little. A match also loses points when two people share only a broad topic and no actual word, or no main programming language (unless both clearly care about the same subject). The furthest profile is your exact opposite.
 
 ## Supabase, used for real
 

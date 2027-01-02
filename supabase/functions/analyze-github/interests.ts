@@ -276,3 +276,45 @@ export function interestMatch(a: Interest[], b: Interest[], counts: Counts, pool
   const sim = shared.length ? 0.5 * overall + 0.5 * Math.min(1, Math.sqrt(shared[0].s) / top) : 0;
   return { sim, shared };
 }
+
+// ---------- is the match concrete? ----------
+// "Docker" and "Terraform" are both infrastructure, but that alone is not something two people share.
+// Full marks need one actual word in common; without it a personal subject keeps more than a tech one.
+type Shared = ReturnType<typeof interestMatch>["shared"];
+const wordKey = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/s$/, "");
+export function concreteness(shared: Shared): number {
+  const sameWord = shared.some((s) => {
+    const theirs = new Set(s.theirs.evidence.map((e) => wordKey(e.word)));
+    return s.mine.evidence.some((e) => theirs.has(wordKey(e.word)));
+  });
+  if (sameWord) return 1;
+  return shared.some((s) => THEME[s.key].human) ? 0.93 : 0.85;
+}
+
+// Languages count a little: a twin who writes in nothing you write in loses up to 10%.
+// Markup and shell are in everyone's repos, and JavaScript, TypeScript, Vue and Svelte are one family.
+type Lang = { lang: string; pct: number };
+const SIDE_LANGS = new Set(["HTML", "CSS", "SCSS", "Shell", "Makefile", "Dockerfile", "MDX", "Jupyter Notebook"]);
+function mainLangs(list: Lang[] | null | undefined) {
+  const out = new Map<string, number>();
+  let total = 0;
+  for (const { lang, pct } of list ?? []) {
+    if (SIDE_LANGS.has(lang)) continue;
+    const k = /^(JavaScript|TypeScript|Vue|Svelte)$/.test(lang) ? "JS family" : lang;
+    out.set(k, (out.get(k) ?? 0) + pct);
+    total += pct;
+  }
+  return { out, total };
+}
+// Except when both clearly live the same personal subject (it shows up in two places for each of them):
+// two people building earthquake monitors are a match in any language.
+export const deepShared = (shared: Shared) =>
+  shared.some((s) => THEME[s.key].human && s.mine.evidence.length >= 2 && s.theirs.evidence.length >= 2);
+export function languageFit(a: Lang[] | null | undefined, b: Lang[] | null | undefined, shared: Shared): number {
+  if (deepShared(shared)) return 1;
+  const A = mainLangs(a), B = mainLangs(b);
+  if (!A.total || !B.total) return 0.95; // can't tell
+  let overlap = 0;
+  for (const [k, v] of A.out) overlap += Math.min(v / A.total, (B.out.get(k) ?? 0) / B.total);
+  return 0.9 + 0.1 * Math.min(1, overlap / 0.5);
+}

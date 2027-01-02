@@ -6,7 +6,7 @@
 // each interest backed by a quote. Rules-based on purpose: no AI keys, no rate limits, same answer every time during a live vote.
 import { repoImages } from "./images.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { clip, type Counts, type Evidence, type Interest, interestMatch, isCommonLib, type Project, rarity, readPerson, type RepoDoc, THEME, themesOf, tidy } from "./interests.ts";
+import { clip, concreteness, type Counts, type Evidence, type Interest, interestMatch, isCommonLib, languageFit, type Project, rarity, readPerson, type RepoDoc, THEME, themesOf, tidy } from "./interests.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -609,7 +609,7 @@ function rerank(me: Profile, c: Profile, cos: number, pool: Pool) {
   if (!me.interests?.length) return GUESS * stack; // nothing to read: fall back to the stack
   const { sim, shared } = interestMatch(me.interests, c.interests ?? [], pool.counts, pool.size);
   const trust = shared.length <= 1 ? ONE_SHARED : shared.length === 2 ? TWO_SHARED : 1;
-  return trust * (0.60 * Math.sqrt(sim) + 0.34 * stack + 0.06 * Math.min(1, sharedLibs(me, c).length / 2));
+  return trust * concreteness(shared) * languageFit(me.top_languages, c.top_languages, shared) * (0.60 * Math.sqrt(sim) + 0.34 * stack + 0.06 * Math.min(1, sharedLibs(me, c).length / 2));
 }
 const strip = (p: Profile) => {
   const { user_id: _u, terms_version: _tv, joined_at, dist: _d, outlier_category: _o, embedding: _e, theme_overlap: _t, near_rank: _n, theme_rank: _r, ...rest } = p;

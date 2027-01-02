@@ -46,5 +46,5 @@
 - [x] README matches the current app; MIT license added (Dec 26)
 - [x] Fairer matches after r/github feedback (Dec 28): joined people only win ties, thin profiles score low, new score scale (random pair ~20%, typical twin ~67%)
 - [x] More concrete matches after Reddit feedback (Jan 2): no shared main language costs up to 10% unless both show the same personal interest in 2+ places, broad topic without a shared word costs 7-15%
-- [x] Join invitation under the score with a true number ("You'd be a top 5 match for N developers here", `action: reach`) (Jan 2). Baseline Dec 26 to Jan 2: 
+- [x] Join invitation under the score with a true number ("You'd be a top 5 match for N developers here", `action: reach`) (Jan 2). Baseline Dec 26 to Jan 2: 34 joins from 1325 matches (2.6%)
 - [ ] Check after a week whether the join rate went up

@@ -34,6 +34,11 @@ export function publishMatch(matchId: string | null) {
 }
 
 // ---------- joining ----------
+/** How many people here would have this person in their top 5. 0 when unknown: the invitation then shows no number. */
+export async function reachOf(username: string): Promise<number> {
+  const { data } = await supabase.functions.invoke<{ n: number }>("analyze-github", { body: { action: "reach", username } });
+  return data?.n ?? 0;
+}
 export type Member = { username: string; joined: boolean };
 const INTENT = "gittwin-intent";
 

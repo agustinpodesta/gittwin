@@ -794,6 +794,42 @@ async function membership(req: Request, action: string) {
   return json({ username: who.username, joined: !!data?.joined_at });
 }
 
+// ---------- reach: how many people here would have you in their top 5 ----------
+// Used to invite someone to join, so it must be true. It is a lower bound: only the people closest to you are checked.
+const REACH_TOP = 5, REACH_CHECK = 30, REACH_TTL = 10 * 60_000, REACH_MAX = 1000;
+const REACH_COLS = "username, embedding, interests, libs, subcategories, outlier_repo, top_languages, joined_at, is_seed";
+type Crowd = { at: number; people: { p: Profile; e: number[] }[]; pool: Pool; cut: Map<string, number> };
+let crowd: Crowd | null = null;
+async function loadCrowd(): Promise<Crowd> {
+  if (crowd && Date.now() - crowd.at < REACH_TTL) return crowd;
+  const { data, error } = await db.from("dev_profiles").select(REACH_COLS).or("is_seed.eq.true,joined_at.not.is.null").limit(REACH_MAX);
+  if (error) throw error;
+  const people = (data as unknown as Profile[]).map((p) => ({ p, e: parseVec(p.embedding) }));
+  const counts: Counts = {};
+  for (const { p } of people) for (const i of p.interests ?? []) counts[i.key] = (counts[i.key] ?? 0) + 1;
+  return crowd = { at: Date.now(), people, pool: { counts, size: people.length }, cut: new Map() };
+}
+async function reach(username: string): Promise<number> {
+  const [{ data: row }, c] = await Promise.all([
+    db.from("dev_profiles").select(REACH_COLS).eq("username", username).maybeSingle(), loadCrowd(),
+  ]);
+  const me = row as unknown as Profile | null;
+  if (!me?.interests?.length || c.people.length >= REACH_MAX) return 0; // nothing to go on, or not everyone was loaded
+  const mine = parseVec(me.embedding);
+  const others = c.people.filter((x) => x.p.username !== username)
+    .map((x) => ({ x, rr: rerank(x.p, me, cosine(x.e, mine), c.pool) })).sort((a, b) => b.rr - a.rr).slice(0, REACH_CHECK);
+  let n = 0;
+  for (const { x, rr } of others) {
+    const key = x.p.username;
+    if (!c.cut.has(key)) {
+      const best = c.people.filter((y) => y !== x && y.p.username !== username).map((y) => rerank(x.p, y.p, cosine(x.e, y.e), c.pool)).sort((a, b) => b - a);
+      c.cut.set(key, best[REACH_TOP - 1] ?? 0);
+    }
+    if (rr > c.cut.get(key)!) n++;
+  }
+  return n;
+}
+
 // ---------- handler ----------
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -810,6 +846,7 @@ Deno.serve(async (req) => {
     const norm = (x: unknown) => String(x ?? "").trim().replace(/^@/, "").toLowerCase();
     const username = norm(body.username);
     const vs = body.vs ? norm(body.vs) : null;
+    if (body.action === "reach") return json({ n: USERNAME_RE.test(username) ? await reach(username) : 0 });
     // Adding people to the starter set needs the key from .env.local
     const seedKey = Deno.env.get("SEED_KEY");
     const trusted = !!seedKey && req.headers.get("x-seed-key") === seedKey;

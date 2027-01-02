@@ -6,10 +6,11 @@ import { COPY } from "@/lib/copy";
 import { kmApart, locate } from "@/lib/geo";
 import { isWellKnown, type AnalyzeResponse, type Gift, type Pairing, type Side } from "@/lib/types";
 import { sendPicture, snapshot } from "@/lib/share";
-import { publishMatch } from "@/lib/supabase";
+import { publishMatch, reachOf } from "@/lib/supabase";
 import Cover from "./Cover";
 import Globe, { type GlobeView } from "./Globe";
 import JoinCard from "./JoinCard";
+import JoinInvite from "./JoinInvite";
 import { Logo } from "./TopBar";
 import Riso from "./Riso";
 
@@ -52,6 +53,16 @@ export default function TwinStory({ username, data, demo, startAtEnd = false, on
     const t = setTimeout(() => setSpun(true), SPIN_MS);
     return () => clearTimeout(t);
   }, []);
+  // Only for people who haven't joined. Asked for separately so it never slows the match down.
+  const [reach, setReach] = useState(demo ? 3 : 0);
+  const invite = !!data && !data.profile.joined;
+  const who = data?.profile.username;
+  useEffect(() => {
+    if (demo || !invite || !who) return;
+    let alive = true;
+    void reachOf(who).then((n) => { if (alive) setReach(n); }).catch(() => {});
+    return () => { alive = false; };
+  }, [demo, invite, who]);
   const go = useCallback((d: 1 | -1) => {
     if (!found) return;
     setDir(d);
@@ -137,7 +148,7 @@ export default function TwinStory({ username, data, demo, startAtEnd = false, on
           {pairing && name === "who" && <Who pairing={pairing} />}
           {pairing && name === "why" && <Why pairing={pairing} myAvatar={avatarOf(data!.profile)} />}
           {pairing && gift && name === "library" && <Library key={gift.url} pairing={pairing} gift={gift} more={pairing.gifts.length > 1} onMore={() => setPick(pick + 1)} />}
-          {pairing && name === "score" && <Score pairing={pairing} opposite={data!.nemesis.profile.username} guess={isGuess(data!)} />}
+          {pairing && name === "score" && <Score pairing={pairing} opposite={data!.nemesis.profile.username} guess={isGuess(data!)}>{invite && <JoinInvite reach={reach} demo={demo} />}</Score>}
           {data && name === "end" && <End data={data} demo={demo} onAgain={onDone} />}
         </div>
       </div>
@@ -376,7 +387,7 @@ function Library({ pairing, gift, more, onMore }: { pairing: Pairing; gift: Gift
 
 const isGuess = (d: AnalyzeResponse) => d.profile.interests !== undefined && !d.profile.interests?.length;
 
-function Score({ pairing, opposite, guess, frozen = false }: { pairing: Pairing; opposite?: string; guess: boolean; frozen?: boolean }) {
+function Score({ pairing, opposite, guess, frozen = false, children }: { pairing: Pairing; opposite?: string; guess: boolean; frozen?: boolean; children?: React.ReactNode }) {
   const [n, setN] = useState(() => (frozen || reduced() ? pairing.score : 0));
   useEffect(() => {
     if (frozen || reduced()) return;
@@ -405,6 +416,7 @@ function Score({ pairing, opposite, guess, frozen = false }: { pairing: Pairing;
           {S.opposite} <a href={`https://github.com/${opposite}`} target="_blank" rel="noopener" className="font-bold text-text underline decoration-pink decoration-2 underline-offset-4">@{opposite}</a>
         </p>
       )}
+      {children}
     </div>
   );
 }

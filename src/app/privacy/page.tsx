@@ -28,7 +28,7 @@ export default function Privacy() {
       <p className="mt-3">Anyone who matches with you, or types your username, can see your public profile and those quotes. Signing in doesn&apos;t give us access to your code or private projects, and we can&apos;t change anything on your GitHub.</p>
 
       <h2 className={H}>If you never joined, but you&apos;re here</h2>
-      <p className="mt-3">We started with a set of open source developers, using only their public GitHub information, so that early visitors would have someone to match with. If you&apos;re one of them and would rather not be, remove yourself below.</p>
+      <p className="mt-3">We started with a set of open source developers, using only their public GitHub information, so that early visitors would have someone to match with. In January 2027 we added 46 more, chosen by hand. If you&apos;re one of them and would rather not be, remove yourself below.</p>
 
       <h2 className={H}>Remove yourself</h2>
       <p className="mt-3">Sign in with GitHub so we know it&apos;s really you. We then delete your profile, your matches and your sign-in, and keep only your username on a &ldquo;don&apos;t include&rdquo; list so you aren&apos;t added again. Cards other people already saved to their own devices are out of our reach.</p>
@@ -39,7 +39,7 @@ export default function Privacy() {
 
       <h2 className={H}>Questions</h2>
       <p className="mt-3">Open an issue on <a className="font-bold underline decoration-pink decoration-2 underline-offset-4" href="https://github.com/agustinpodesta/gittwin/issues" target="_blank" rel="noopener">GitHub</a>. Please don&apos;t post anything private there, since it&apos;s public.</p>
-      <p className="mt-10 font-mono text-xs text-muted">Last updated 23 December 2026</p>
+      <p className="mt-10 font-mono text-xs text-muted">Last updated 2 January 2027</p>
     </main>
   );
 }

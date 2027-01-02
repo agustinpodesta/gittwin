@@ -48,3 +48,5 @@
 - [x] More concrete matches after Reddit feedback (Jan 2): no shared main language costs up to 10% unless both show the same personal interest in 2+ places, broad topic without a shared word costs 7-15%
 - [x] Join invitation under the score with a true number ("You'd be a top 5 match for N developers here", `action: reach`) (Jan 2). Baseline Dec 26 to Jan 2: 34 joins from 1325 matches (2.6%)
 - [ ] Check after a week whether the join rate went up
+- [x] Add 46 hand-picked, lesser-known developers to the starter group (Jan 2): pool 296 -> 342. In the fair test about 1 in 5 or 6 visitors got a new twin. Privacy page updated. Names are kept out of this repo.
+- [ ] Climate is still thin in the pool
